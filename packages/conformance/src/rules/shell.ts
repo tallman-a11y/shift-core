@@ -149,9 +149,12 @@ export const legalReachable: Rule = {
     const nativeAccount = mobileApp.filter((f) => /\/(?:profile|account|settings|me)\.tsx$/i.test(f));
     const login = ctx.paths.loginPages ? pagesMatching(ctx, ctx.paths.loginPages, /$^/) : nativeLogin.length ? nativeLogin : pagesMatching(ctx, undefined, /(?:^|\/)(?:login|sign-?in)$/);
     const webAccount = pagesMatching(ctx, ctx.paths.accountPages, /(?:^|\/)(?:settings|account)$/);
-    const account = webAccount.length ? webAccount : nativeAccount;
+    const linksBoth = (page: string) => ["/privacy", "/terms"].every((p) => linksTo(ctx, ctx.withImports(page, 3), p));
+    // A native account screen that links both satisfies the account half for the whole app.
+    const account = nativeAccount.some(linksBoth) ? [] : webAccount.length ? webAccount : nativeAccount;
+    const info = nativeAccount.some(linksBoth) ? [`account screen: ${nativeAccount.filter(linksBoth).join(", ")}`] : [];
     if (!login.length) findings.push({ rule: "legal/privacy-terms-reachable", file: ctx.appDirs()[0] ?? ".", message: "no login page found", fix: "Set paths.loginPages to the sign-in page(s)." });
-    if (!account.length) findings.push({ rule: "legal/privacy-terms-reachable", file: ctx.appDirs()[0] ?? ".", message: "no settings/account page found", fix: "Set paths.accountPages to the account screen(s)." });
+    if (!account.length && !info.length) findings.push({ rule: "legal/privacy-terms-reachable", file: ctx.appDirs()[0] ?? ".", message: "no settings/account page found", fix: "Set paths.accountPages to the account screen(s)." });
     for (const page of [...login, ...account]) {
       const files = ctx.withImports(page, 3);
       const missing = ["/privacy", "/terms"].filter((p) => !linksTo(ctx, files, p));
@@ -159,7 +162,7 @@ export const legalReachable: Rule = {
         findings.push({ rule: "legal/privacy-terms-reachable", file: page, message: `no link to ${missing.join(" or ")} on this page or the components it imports`, fix: "Add Privacy and Terms links (a shared LegalLinks footer) to this screen." });
       }
     }
-    return { findings };
+    return { findings, info };
   },
 };
 
