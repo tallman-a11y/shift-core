@@ -22,6 +22,8 @@ export interface StringHit {
   kind: string;
   /** The enclosing call's callee text, when the string is a direct call argument. */
   callee?: string;
+  /** "prop:<name>" (object property value), "compare" (=== / !== operand) or "case" (switch case). */
+  context?: string;
 }
 
 export class Ctx {
@@ -240,7 +242,11 @@ export class Ctx {
       let callee: string | undefined;
       const p = node.parent;
       if (p && ts.isCallExpression(p) && p.arguments.includes(node as ts.Expression)) callee = p.expression.getText(sf);
-      out.push({ text, line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1, kind, callee });
+      let context: string | undefined;
+      if (p && ts.isPropertyAssignment(p) && p.initializer === node) context = `prop:${p.name.getText(sf)}`;
+      else if (p && ts.isBinaryExpression(p) && /^(?:===|!==|==|!=)$/.test(p.operatorToken.getText(sf))) context = "compare";
+      else if (p && ts.isCaseClause(p)) context = "case";
+      out.push({ text, line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1, kind, callee, context });
     };
     const visit = (node: ts.Node) => {
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isTypeNode(node)) return;

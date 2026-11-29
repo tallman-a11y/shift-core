@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "ios": {
+      "infoPlist": {
+        "NSCameraUsageDescription": "Take photos of documents to attach them.",
+        "NSPhotoLibraryUsageDescription": "Attach photos from your library.",
+        "NSMicrophoneUsageDescription": "Talk to Shift with your voice.",
+        "NSSpeechRecognitionUsageDescription": "Turn what you say into text for Shift."
+      }
+    }
+  }
+}

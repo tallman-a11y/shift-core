@@ -1,0 +1,8 @@
+{
+  "name": "testshift-mobile",
+  "dependencies": {
+    "react-native-webview": "13",
+    "expo-iap": "2",
+    "expo-speech-recognition": "1"
+  }
+}

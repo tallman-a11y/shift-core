@@ -60,6 +60,7 @@ export const COMMERCE_RE =
 /** A file that knows about the shell gates what it renders there. */
 const SHELL_GUARD = /\buse(?:Native)?Shell\b|\bisStoreShell\b|\bisShellRequest\b|\bdetectShellClient\b|\buseNativeIap\b|\bnativeIapAvailable\b|\binNativeShell\b|\bisNativeShell\b|\bshell\s*[?&|]|!shell\b|\bclassName=["'{`][^"'}`]*\bcommerce\b|["']commerce["']|data-shell/;
 
+const COPY_PROPS = /^(?:label|title|text|message|description|body|heading|subtitle|cta|placeholder|hint|tooltip|caption|summary|content|error|notice|line|say|speak|prompt)$/i;
 const SKIP_ATTRS = /^attr:(?:className|class|key|id|data-[\w-]+|style|type|name|role|method|encType|rel|target|as|variant|size|src)$/;
 const SKIP_CALLEES = /(?:^|\.)(?:fetch|select|eq|neq|in|from|rpc|order|is|ilike|like|match|filter|or|update|insert|upsert|headers?\.get|get|has|startsWith|endsWith|includes|test|replace|split|log|warn|error|info|debug|track|capture|require|import|env)$/;
 
@@ -69,6 +70,8 @@ export function commerceHits(ctx: Ctx, file: string): Record<string, number> {
     if (SKIP_ATTRS.test(s.kind)) continue;
     if (s.callee && SKIP_CALLEES.test(s.callee)) continue;
     if (s.kind === "string" && /^\/api\//.test(s.text)) continue;
+    // Enum-ish values in code: a single lower-case word compared, switched on, or stored in a non-copy property.
+    if (/^[a-z_-]+$/.test(s.text) && (s.context === "compare" || s.context === "case" || (s.context?.startsWith("prop:") && !COPY_PROPS.test(s.context.slice(5))))) continue;
     // Identifiers, column names, event names: no spaces and snake/camel/dotted shape.
     if (s.kind !== "jsx-text" && !/\s/.test(s.text) && /[_.:]|^[a-z]+[A-Z]/.test(s.text) && !/^\/(?:pricing|upgrade)\b/.test(s.text)) continue;
     for (const m of s.text.matchAll(COMMERCE_RE)) {

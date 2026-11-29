@@ -2,6 +2,14 @@ import ts from "typescript";
 import type { Ctx } from "../ctx";
 import type { Finding, Rule } from "../types";
 
+/** Some product file imports @allshift/platform and uses one of these symbols. */
+function usesPlatform(ctx: Ctx, re: RegExp): boolean {
+  return [...ctx.sourceFiles(), ...ctx.routes().map((r) => r.file)].some((f) => {
+    const src = ctx.read(f);
+    return /@allshift\/platform/.test(src) && re.test(src);
+  });
+}
+
 // ── ui/fixed-overlay-portals ────────────────────────────────────────────────
 
 const FIXED_OVERLAY = /(?:^|\s)fixed(?:\s|$)/;
@@ -115,7 +123,9 @@ export const botShellExempt: Rule = {
         else if (firstRule >= 0 && shellAt > firstRule) findings.push({ rule: "bot/shell-exempt-first", file, line: body.line, message: "isLikelyBot() checks crawler rules before the shell exemption", fix: "Move the shell check to the top of the chain (RealShift 5a33ba9), or use createBotSignals." });
       }
     }
-    return defs ? { findings } : { findings, skipped: "no local isLikelyBot (uses the platform's, or has no bot filter — see errors/bot-filtered)" };
+    if (defs) return { findings };
+    if (usesPlatform(ctx, /createBotSignals|createClientPlatform/)) return { findings, info: ["wired through @allshift/platform (createBotSignals: shell exempt first)"] };
+    return { findings, skipped: "no bot filter at all (see errors/bot-filtered)" };
   },
 };
 
@@ -166,7 +176,9 @@ export const errorsBotFiltered: Rule = {
       if (/createClientErrorReporter/.test(src) && /signals/.test(src)) continue;
       if (!/isLikelyBot/.test(src) || !/isUnloading/.test(src)) findings.push({ rule: "errors/bot-filtered", file, message: `reportClientError() does not check ${["isLikelyBot", "isUnloading"].filter((x) => !src.includes(x)).join(" / ")}`, fix: "Build it with createClientErrorReporter({ endpoint, signals: createBotSignals(...) }) from @allshift/platform/errors." });
     }
-    return reporters ? { findings } : { findings, skipped: "no client error reporter found" };
+    if (reporters) return { findings };
+    if (usesPlatform(ctx, /createClientErrorReporter|createClientPlatform/)) return { findings, info: ["wired through @allshift/platform (createClientErrorReporter with bot signals)"] };
+    return { findings, skipped: "no client error reporter found" };
   },
 };
 
@@ -222,7 +234,9 @@ export const cronFailClosed: Rule = {
       if (/[!=]==?\s*`Bearer \$\{|`Bearer \$\{[^`]+`\s*[!=]==?/.test(src)) findings.push({ rule: "cron/fail-closed", file, message: "compares the Bearer secret with ===/!== (timing leak)", fix: "Use isAuthorizedCron (constant-time) from @allshift/platform/cron." });
       if (/if\s*\(\s*secret\s*&&/.test(src) || /NODE_ENV\s*===?\s*["']production["']/.test(src)) findings.push({ rule: "cron/fail-closed", file, message: "lets requests through when CRON_SECRET is unset outside production", fix: "Refuse every request when the secret is unset, in every environment (requireCron)." });
     }
-    return defs ? { findings } : { findings, skipped: "no local cron-auth module" };
+    if (defs) return { findings };
+    if (usesPlatform(ctx, /@allshift\/platform\/cron|requireCron/)) return { findings, info: ["wired through @allshift/platform/cron (fail closed, constant time)"] };
+    return { findings, skipped: "no local cron-auth module" };
   },
 };
 
