@@ -1,0 +1,49 @@
+{
+  "name": "@allshift/conformance",
+  "version": "0.1.0",
+  "description": "The Shift family checklist as a test kit: one vitest file per product runs every family rule (store shell, App Review, security, brand) as static scans and config checks, with written-reason allowlists.",
+  "license": "UNLICENSED",
+  "private": false,
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "shift-conformance": "./dist/cli.js"
+  },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js", "require": "./dist/index.cjs" },
+    "./check": { "types": "./dist/check.d.ts", "import": "./dist/check.js", "require": "./dist/check.cjs" },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@allshift/platform": "^0.1.0"
+  },
+  "peerDependencies": {
+    "typescript": ">=5",
+    "vitest": ">=2"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.11"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": ["shift", "conformance", "app-review", "lint", "vitest"]
+}
