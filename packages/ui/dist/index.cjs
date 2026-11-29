@@ -687,6 +687,7 @@ function CanvasTransition({
 
 // src/canvas/CanvasLauncher.tsx
 var import_react8 = require("react");
+var import_react_dom = require("react-dom");
 var import_navigation2 = require("next/navigation");
 var import_framer_motion10 = require("framer-motion");
 var import_lucide_react2 = require("lucide-react");
@@ -704,6 +705,19 @@ function CanvasLauncher({
   const pathname = (0, import_navigation2.usePathname)();
   const [open, setOpen] = (0, import_react8.useState)(false);
   const [query, setQuery] = (0, import_react8.useState)("");
+  const [portalTarget, setPortalTarget] = (0, import_react8.useState)(null);
+  (0, import_react8.useEffect)(() => {
+    setPortalTarget(document.body);
+  }, []);
+  (0, import_react8.useEffect)(() => {
+    if (!open) return;
+    const html = document.documentElement;
+    const prev = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = prev;
+    };
+  }, [open]);
   (0, import_react8.useEffect)(() => {
     function onKey(e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === hotkey) {
@@ -746,104 +760,115 @@ function CanvasLauncher({
         onClick: () => setOpen(true),
         "aria-label": "Open menu",
         title: `Everything (\u2318${hotkey.toUpperCase()})`,
-        style: { borderColor: "color-mix(in srgb, var(--shift-accent) 20%, transparent)", color: "var(--shift-accent)" },
-        className: "ash-surface flex items-center gap-2 px-2.5 py-1.5 rounded-xl border transition-all hover:brightness-110",
+        style: { borderColor: "color-mix(in srgb, var(--shift-accent) 20%, transparent)", color: "var(--shift-accent)", minHeight: 44, minWidth: 44 },
+        className: "ash-surface flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl border transition-all hover:brightness-110",
         children: [
           /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_lucide_react2.LayoutGrid, { size: 15 }),
           /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "hidden lg:inline text-xs font-bold", children: buttonLabel })
         ]
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_framer_motion10.AnimatePresence, { children: open && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
-      import_framer_motion10.motion.div,
-      {
-        initial: { opacity: 0 },
-        animate: { opacity: 1 },
-        exit: { opacity: 0 },
-        transition: { duration: 0.2 },
-        className: "fixed inset-0 z-[8000] flex flex-col",
-        style: { background: "rgba(2,4,10,0.86)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" },
-        onClick: () => setOpen(false),
-        children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "shrink-0 px-6 pt-6 pb-4", onClick: (e) => e.stopPropagation(), children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "max-w-6xl mx-auto", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "flex items-center justify-between mb-4", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "flex items-center gap-2", children: [
+    portalTarget && (0, import_react_dom.createPortal)(
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_framer_motion10.AnimatePresence, { children: open && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+        import_framer_motion10.motion.div,
+        {
+          initial: { opacity: 0 },
+          animate: { opacity: 1 },
+          exit: { opacity: 0 },
+          transition: { duration: 0.2 },
+          className: "fixed inset-0 z-[8000] flex flex-col",
+          style: {
+            background: "rgba(2,4,10,0.86)",
+            backdropFilter: "blur(20px)",
+            WebkitBackdropFilter: "blur(20px)",
+            paddingLeft: "env(safe-area-inset-left, 0px)",
+            paddingRight: "env(safe-area-inset-right, 0px)",
+            overscrollBehavior: "contain"
+          },
+          onClick: () => setOpen(false),
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "shrink-0 px-6 pb-4", style: { paddingTop: "calc(1.5rem + env(safe-area-inset-top, 0px))" }, onClick: (e) => e.stopPropagation(), children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "max-w-6xl mx-auto", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "flex items-center justify-between mb-4", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "flex items-center gap-2", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                    "div",
+                    {
+                      className: "w-7 h-7 rounded-full flex items-center justify-center",
+                      style: { background: "linear-gradient(135deg, var(--shift-accent), var(--shift-accent-2))", boxShadow: "0 0 14px color-mix(in srgb, var(--shift-accent) 50%, transparent)" },
+                      children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_lucide_react2.Sparkles, { size: 13, className: "text-white" })
+                    }
+                  ),
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "text-sm font-black text-white leading-none", children: title }),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "text-[11px] text-white/40 mt-1", children: subtitle })
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", onClick: () => setOpen(false), "aria-label": "Close", style: { width: 44, height: 44, marginRight: -6 }, className: "shrink-0 rounded-xl flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.08] transition-all", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_lucide_react2.X, { size: 16 }) })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "ash-surface flex items-center gap-2.5 rounded-2xl border border-white/10 px-4 py-3", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_lucide_react2.Search, { size: 15, className: "text-white/30" }),
                 /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                  "div",
+                  "input",
                   {
-                    className: "w-7 h-7 rounded-full flex items-center justify-center",
-                    style: { background: "linear-gradient(135deg, var(--shift-accent), var(--shift-accent-2))", boxShadow: "0 0 14px color-mix(in srgb, var(--shift-accent) 50%, transparent)" },
-                    children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_lucide_react2.Sparkles, { size: 13, className: "text-white" })
+                    autoFocus: true,
+                    value: query,
+                    onChange: (e) => setQuery(e.target.value),
+                    placeholder: "Search resources\u2026",
+                    style: { fontSize: 16 },
+                    className: "flex-1 min-w-0 bg-transparent text-white placeholder:text-white/25 outline-none"
                   }
                 ),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "text-sm font-black text-white leading-none", children: title }),
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "text-[11px] text-white/40 mt-1", children: subtitle })
-                ] })
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", onClick: () => setOpen(false), className: "w-8 h-8 rounded-xl flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.08] transition-all", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_lucide_react2.X, { size: 16 }) })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "ash-surface flex items-center gap-2.5 rounded-2xl border border-white/10 px-4 py-3", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_lucide_react2.Search, { size: 15, className: "text-white/30" }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-                "input",
-                {
-                  autoFocus: true,
-                  value: query,
-                  onChange: (e) => setQuery(e.target.value),
-                  placeholder: "Search resources\u2026",
-                  className: "flex-1 bg-transparent text-sm text-white placeholder:text-white/25 outline-none"
-                }
-              ),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("kbd", { className: "text-[10px] text-white/25 border border-white/10 rounded px-1.5 py-0.5", children: "esc" })
-            ] })
-          ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "flex-1 overflow-y-auto px-6 pb-10", onClick: (e) => e.stopPropagation(), children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "max-w-6xl mx-auto flex flex-col gap-7", children: [
-            filtered.map((group) => {
-              const rgb = ACCENT_RGB[group.accent];
-              return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "flex items-center gap-1.5 mb-3", style: { color: `rgb(${rgb})` }, children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "w-1.5 h-1.5 rounded-full", style: { background: `rgb(${rgb})` } }),
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "text-[11px] font-black uppercase tracking-widest", children: group.label })
-                ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3", children: group.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = pathname === item.href;
-                  const idx = flatIndex++;
-                  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
-                    import_framer_motion10.motion.button,
-                    {
-                      type: "button",
-                      onClick: () => go(item.href),
-                      initial: { opacity: 0, y: 14, filter: "blur(5px)" },
-                      animate: { opacity: 1, y: 0, filter: "blur(0px)" },
-                      transition: { duration: 0.28, delay: Math.min(idx * 0.018, 0.5), ease: "easeOut" },
-                      whileHover: { y: -3, scale: 1.015 },
-                      style: isActive ? { borderColor: `rgba(${rgb},0.4)` } : void 0,
-                      className: `ash-surface group relative text-left rounded-2xl border p-4 overflow-hidden transition-colors ${isActive ? "" : "border-white/[0.08] hover:border-white/[0.15]"}`,
-                      children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "absolute top-0 left-0 right-0 h-px opacity-60", style: { background: `rgba(${rgb},0.7)` } }),
-                        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "w-9 h-9 rounded-xl flex items-center justify-center mb-3", style: { background: `rgba(${rgb},0.12)` }, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { size: 16, style: { color: `rgb(${rgb})` } }) }),
-                        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "text-sm font-bold text-white mb-0.5", children: item.label }),
-                        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "text-[11px] text-white/40 leading-snug", children: item.desc }),
-                        isActive && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "absolute top-3 right-3 text-[9px] font-bold", style: { color: `rgb(${rgb})` }, children: "on canvas" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "absolute bottom-0 right-0 w-24 h-24 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none", style: { background: `rgba(${rgb},0.18)` } })
-                      ]
-                    },
-                    item.href
-                  );
-                }) })
-              ] }, group.label);
-            }),
-            filtered.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "text-center text-white/30 text-sm py-20", children: [
-              "No resources match \u201C",
-              query,
-              "\u201D"
-            ] })
-          ] }) })
-        ]
-      }
-    ) })
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("kbd", { className: "text-[10px] text-white/25 border border-white/10 rounded px-1.5 py-0.5", children: "esc" })
+              ] })
+            ] }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "flex-1 overflow-y-auto px-6", style: { paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom, 0px))", overscrollBehavior: "contain" }, onClick: (e) => e.stopPropagation(), children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "max-w-6xl mx-auto flex flex-col gap-7", children: [
+              filtered.map((group) => {
+                const rgb = ACCENT_RGB[group.accent];
+                return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "flex items-center gap-1.5 mb-3", style: { color: `rgb(${rgb})` }, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "w-1.5 h-1.5 rounded-full", style: { background: `rgb(${rgb})` } }),
+                    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "text-[11px] font-black uppercase tracking-widest", children: group.label })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3", children: group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = pathname === item.href;
+                    const idx = flatIndex++;
+                    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+                      import_framer_motion10.motion.button,
+                      {
+                        type: "button",
+                        onClick: () => go(item.href),
+                        initial: { opacity: 0, y: 14, filter: "blur(5px)" },
+                        animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+                        transition: { duration: 0.28, delay: Math.min(idx * 0.018, 0.5), ease: "easeOut" },
+                        whileHover: { y: -3, scale: 1.015 },
+                        style: isActive ? { borderColor: `rgba(${rgb},0.4)` } : void 0,
+                        className: `ash-surface group relative text-left rounded-2xl border p-4 overflow-hidden transition-colors ${isActive ? "" : "border-white/[0.08] hover:border-white/[0.15]"}`,
+                        children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "absolute top-0 left-0 right-0 h-px opacity-60", style: { background: `rgba(${rgb},0.7)` } }),
+                          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "w-9 h-9 rounded-xl flex items-center justify-center mb-3", style: { background: `rgba(${rgb},0.12)` }, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { size: 16, style: { color: `rgb(${rgb})` } }) }),
+                          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "text-sm font-bold text-white mb-0.5", children: item.label }),
+                          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "text-[11px] text-white/40 leading-snug", children: item.desc }),
+                          isActive && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "absolute top-3 right-3 text-[9px] font-bold", style: { color: `rgb(${rgb})` }, children: "on canvas" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "absolute bottom-0 right-0 w-24 h-24 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none", style: { background: `rgba(${rgb},0.18)` } })
+                        ]
+                      },
+                      item.href
+                    );
+                  }) })
+                ] }, group.label);
+              }),
+              filtered.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "text-center text-white/30 text-sm py-20", children: [
+                "No resources match \u201C",
+                query,
+                "\u201D"
+              ] })
+            ] }) })
+          ]
+        }
+      ) }),
+      portalTarget
+    )
   ] });
 }
 
@@ -1100,17 +1125,42 @@ function tileItems(items, boardW, boardH, mode = "wide") {
     return { ...it, x, y, w, h: rowH };
   });
 }
-function fitToBoard(list, boardW, boardH) {
+var FIT_H_TOL = 80;
+function fitToBoard(list, boardW, boardH, from) {
   if (list.length === 0) return list;
-  const extent = Math.max(...list.map((b) => b.x + b.w));
-  if (extent > boardW * 1.5) return tileItems(list, boardW, boardH);
+  if (!list.some((b) => b.placed)) {
+    const tiled = tileItems(list, boardW, boardH);
+    const same = list.every((b, i) => {
+      const t = tiled[i];
+      return t.x === b.x && t.w === b.w && Math.abs(t.y - b.y) <= FIT_H_TOL && Math.abs(t.h - b.h) <= FIT_H_TOL;
+    });
+    return same ? list : tiled;
+  }
+  const right = Math.max(...list.map((b) => b.x + b.w));
+  const bottom = Math.max(...list.map((b) => b.y + b.h));
+  if (right > boardW * 1.5) return tileItems(list, boardW, boardH);
+  const availH = tallH(boardH);
+  const spannedFrom = !!from && from.w !== boardW && right >= from.w - GAP;
+  const tallRow = !from && list.every((b) => b.y === 0) && bottom > availH + FIT_H_TOL;
+  if (right <= boardW && !spannedFrom && !tallRow) return list;
+  const sx = right > boardW || spannedFrom ? boardW / right : 1;
+  let sy;
+  if (spannedFrom && from) {
+    sy = bottom >= tallH(from.h) - GAP ? availH / bottom : 1;
+  } else if (tallRow) {
+    sy = availH / bottom;
+  } else {
+    sy = bottom < availH ? availH / bottom : 1;
+  }
   let changed = false;
   const next = list.map((b) => {
-    const w = Math.min(b.w, boardW);
-    const x = Math.max(0, Math.min(b.x, boardW - w));
-    if (w === b.w && x === b.x) return b;
+    const w = Math.min(boardW, Math.max(MIN_W, Math.round(b.w * sx)));
+    const x = Math.max(0, Math.min(Math.round(b.x * sx), boardW - w));
+    const y = Math.max(0, Math.round(b.y * sy));
+    const h = Math.max(MIN_H, Math.round(b.h * sy));
+    if (w === b.w && x === b.x && y === b.y && h === b.h) return b;
     changed = true;
-    return { ...b, w, x };
+    return { ...b, x, y, w, h };
   });
   return changed ? next : list;
 }
@@ -1166,6 +1216,7 @@ function CanvasProvider({
   const [boardWidth, setBoardWidth] = (0, import_react10.useState)(1280);
   const boardRef = (0, import_react10.useRef)(1280);
   const boardHRef = (0, import_react10.useRef)(820);
+  const measuredRef = (0, import_react10.useRef)(false);
   const [mode, setMode] = (0, import_react10.useState)("wide");
   const modeRef = (0, import_react10.useRef)("wide");
   const maxFor = (m) => maxWindowsFor(m, limitsRef.current);
@@ -1179,6 +1230,8 @@ function CanvasProvider({
     const measure = () => {
       const vw = Math.min(window.innerWidth, window.visualViewport?.width || Infinity);
       const w = Math.max(320, vw - 40);
+      const from = measuredRef.current ? { w: boardRef.current, h: boardHRef.current } : void 0;
+      measuredRef.current = true;
       boardRef.current = w;
       boardHRef.current = Math.max(480, window.innerHeight);
       setBoardWidth(w);
@@ -1195,7 +1248,7 @@ function CanvasProvider({
         } else if (modeChanged) {
           next = tileItems(capList(prev, maxFor("wide")), w, boardHRef.current);
         } else {
-          next = fitToBoard(prev, w, boardHRef.current);
+          next = fitToBoard(prev, w, boardHRef.current, from);
         }
         if (next !== prev) fitAdjustRef.current = true;
         return next;
@@ -2673,7 +2726,7 @@ function useConcierge(opts) {
 
 // src/concierge/ShiftConcierge.tsx
 var import_react15 = require("react");
-var import_react_dom = require("react-dom");
+var import_react_dom2 = require("react-dom");
 var import_jsx_runtime14 = require("react/jsx-runtime");
 var CPS = 48;
 function useLayout(layout) {
@@ -2856,7 +2909,7 @@ function ShiftConcierge(props) {
     if (!mounted) return null;
     const label = pillLabel ?? speakerName;
     const name = label === speakerName ? `Open ${speakerName}` : `${label}, open ${speakerName}`;
-    return (0, import_react_dom.createPortal)(
+    return (0, import_react_dom2.createPortal)(
       /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
           "button",
@@ -2944,7 +2997,7 @@ function ShiftConcierge(props) {
     }
   );
   if (mode === "column") return node;
-  return portalTarget ? (0, import_react_dom.createPortal)(node, portalTarget) : node;
+  return portalTarget ? (0, import_react_dom2.createPortal)(node, portalTarget) : node;
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {

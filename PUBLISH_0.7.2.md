@@ -1,4 +1,10 @@
-# Publish @allshift/ui 0.7.2 (Hide / pill in the engine)
+# Publish @allshift/ui 0.7.2 (Hide / pill in the engine + iPad canvas fit + launcher portal)
+
+> **Update 2026-11-28 (evening): 0.7.2 now ALSO carries the canvas fit fix and the CanvasLauncher portal.**
+> - `fitToBoard` fits HEIGHT as well as width. A layout restored from a desktop on an iPad (portrait) used to keep its short desktop windows and leave ~40% of the board empty (AgentShift play-through M6). The default layout now re-tiles to whatever board it lands on, and a user arrangement is scaled onto the new board.
+> - `CanvasLauncher` portals its fixed overlay to `document.body`, so a `backdrop-filter` ancestor can no longer clip it (the "Everything" launcher was 59px tall in WebKit).
+> - Tests: `src/canvas/fit.test.ts`, `src/canvas/CanvasLauncher.test.tsx` (jsdom dev dependency). dist rebuilt from this source.
+> - Every product picks this up with the lockfile bump in section 3. No API change: products only need the version bump. AgentShift additionally stops persisting and restoring the demo account's layout (RealShift's "throwaway" rule).
 
 Branch `ui-0.7.2-hide-pill` (worktree `C:\Users\tyler\shift-core-wt-pill`). Nothing is pushed or published yet.
 Registry today: `@allshift/ui` latest = **0.7.1**, `@allshift/core` latest = **0.6.0** (unchanged by this release).
