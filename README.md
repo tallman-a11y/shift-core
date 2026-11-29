@@ -12,6 +12,11 @@ and **project_shift_core_spec** (technical blueprint, adoption order, sacred-sig
 - **`@shift/ui`** — the shared *FEEL* layer (motion, elevation, spacing/breathing-room, interaction
   patterns). THEMED, not a uniform skin: brand-neutral, driven by per-product `--shift-*` tokens.
   Each product maps its own signature tokens in (WeldShift `--arc`, RealShift `--card-bg`, etc.).
+- **`@allshift/platform`** — the shared web platform (store-shell detection, native bridges, Apple IAP,
+  bot/error filtering, rate limits, cron guard, moderation, storage/host checks) behind one
+  `definePlatform({...})` config. See `docs/PLATFORM.md`.
+- **`@allshift/conformance`** — the family checklist as a vitest kit; every product runs it in CI and goes
+  red when it drifts. See `docs/PLATFORM.md` §3–4.
 - **`@shift/infra`** *(next)* — reliability: schema-drift guard, error observability, PWA never-cache-HTML
   service worker, Tailwind-v4 spacing-bug guardrails baked in.
 - **`@shift/core`** *(Wave 2)* — the Brain: reasoning loop, tool registry + universal tools, memory
