@@ -11,7 +11,6 @@ import {
   planNotification,
   purchaseBlock,
   resolveSubscriptionOwner,
-  SANDBOX_NOT_APPLIED,
   tokenAccountId,
   transactionEnded,
   verifyAndApplyTransaction,
@@ -80,7 +79,6 @@ describe("transaction helpers", () => {
     for (const e of ["Sandbox", "Xcode", "LocalTesting"]) expect(isTestEnvironment(e)).toBe(true);
     expect(isTestEnvironment("Production")).toBe(false);
     expect(isTestEnvironment(null)).toBe(false);
-    expect(SANDBOX_NOT_APPLIED).not.toMatch(/\$|price|plan|pro\b|solo/i);
   });
   it("review accounts from an env list (FundShift APPLE_IAP_REVIEW_ACCOUNTS): ids or emails, case-insensitive", () => {
     expect(isFlaggedReviewAccount({ id: USER }, ` ${USER.toUpperCase()} , review@x.com`)).toBe(true);
@@ -159,10 +157,17 @@ describe("decideAppleGrant — never lowers a Stripe, seat or hand-set tier", ()
     expect(d(acct({ plan: "brokerage", planStatus: "active", billingSource: "apple", stripeActive: true }), pro, false)).toEqual({ kind: "record", reason: "stripe" });
     expect(decideAppleGrant(REALSHIFT, acct({ plan: "pro", billingSource: "apple" }), { product: pro, active: false })).toEqual({ kind: "end", plan: "starter" });
   });
-  it("a test-environment purchase grants only to a flagged review account", () => {
-    expect(d(acct(), pro, true, { environment: "Sandbox" })).toEqual({ kind: "refuse", status: 409, error: SANDBOX_NOT_APPLIED });
-    expect(d(acct({ reviewAccount: true }), pro, true, { environment: "Sandbox" })).toEqual({ kind: "grant", plan: "pro", planStatus: "active" });
-    expect(d(acct(), pro, true, { environment: "Xcode" })).toMatchObject({ kind: "refuse" });
+  it("a test-environment purchase is granted to ANY account (RealShift's approved rule; App Review buys in the sandbox)", () => {
+    for (const environment of ["Sandbox", "Xcode", "LocalTesting"]) {
+      expect(d(acct(), pro, true, { environment })).toEqual({ kind: "grant", plan: "pro", planStatus: "active" });
+    }
+  });
+  it("a test-environment grant still never lowers a live Stripe, seat, founder or hand-set plan", () => {
+    const sb = { environment: "Sandbox" };
+    expect(d(acct({ plan: "team", planStatus: "active", stripeActive: true }), pro, true, sb)).toMatchObject({ kind: "refuse", status: 409 });
+    expect(d(acct({ seatPlan: "brokerage" }), pro, true, sb)).toEqual({ kind: "record", reason: "seat" });
+    expect(d(acct({ isFounder: true }), pro, true, sb)).toEqual({ kind: "record", reason: "founder" });
+    expect(d(acct({ plan: "enterprise", planStatus: "active" }), solo, true, sb)).toEqual({ kind: "record", reason: "higher-plan" });
   });
   it("refuses the sample account; never touches a founder", () => {
     expect(d(acct({ plan: "pro", isDemo: true }), pro, true)).toMatchObject({ kind: "refuse", status: 409 });
@@ -179,21 +184,22 @@ describe("decideAppleGrant — never lowers a Stripe, seat or hand-set tier", ()
 describe("planNotification", () => {
   it("ignores informational notices", () => {
     for (const t of ["DID_CHANGE_RENEWAL_STATUS", "PRICE_INCREASE", "TEST", "CONSUMPTION_REQUEST", "REFUND_DECLINED", "EXTERNAL_PURCHASE_TOKEN"]) {
-      expect(planNotification({ notificationType: t }, { reviewAccount: false })).toEqual({ action: "ignore", reason: "informational" });
+      expect(planNotification({ notificationType: t })).toEqual({ action: "ignore", reason: "informational" });
     }
   });
-  it("never re-applies a Sandbox DID_RENEW (RealShift 11/08), even for a review account", () => {
-    expect(planNotification({ notificationType: "DID_RENEW", environment: "Sandbox" }, { reviewAccount: false })).toEqual({ action: "ignore", reason: "sandbox" });
-    expect(planNotification({ notificationType: "DID_RENEW", environment: "Sandbox" }, { reviewAccount: true })).toEqual({ action: "ignore", reason: "sandbox" });
+  it("never re-applies a Sandbox DID_RENEW (RealShift 11/08); a production renewal applies", () => {
+    expect(planNotification({ notificationType: "DID_RENEW", environment: "Sandbox" })).toEqual({ action: "ignore", reason: "sandbox" });
+    expect(planNotification({ notificationType: "DID_RENEW", environment: "Xcode" })).toEqual({ action: "ignore", reason: "sandbox" });
+    expect(planNotification({ notificationType: "DID_RENEW", environment: "Production" })).toEqual({ action: "apply", downgrade: false, pastDue: false });
   });
-  it("other Sandbox notices only for review accounts; a Sandbox END applies to anyone", () => {
-    expect(planNotification({ notificationType: "SUBSCRIBED", environment: "Sandbox" }, { reviewAccount: false })).toEqual({ action: "ignore", reason: "sandbox" });
-    expect(planNotification({ notificationType: "SUBSCRIBED", environment: "Sandbox" }, { reviewAccount: true })).toEqual({ action: "apply", downgrade: false, pastDue: false });
-    expect(planNotification({ notificationType: "EXPIRED", environment: "Sandbox" }, { reviewAccount: false })).toEqual({ action: "apply", downgrade: true, pastDue: false });
-    expect(planNotification({ notificationType: "REFUND", environment: "Xcode" }, { reviewAccount: false })).toEqual({ action: "apply", downgrade: true, pastDue: false });
+  it("every other Sandbox notice applies for any account; a Sandbox EXPIRED or REFUND always lowers", () => {
+    expect(planNotification({ notificationType: "SUBSCRIBED", environment: "Sandbox" })).toEqual({ action: "apply", downgrade: false, pastDue: false });
+    expect(planNotification({ notificationType: "REFUND", environment: "Sandbox" })).toEqual({ action: "apply", downgrade: true, pastDue: false });
+    expect(planNotification({ notificationType: "EXPIRED", environment: "Sandbox" })).toEqual({ action: "apply", downgrade: true, pastDue: false });
+    expect(planNotification({ notificationType: "REFUND", environment: "Xcode" })).toEqual({ action: "apply", downgrade: true, pastDue: false });
   });
   it("maps production expiry, refund, billing failure, a reversed refund and an upgrade", () => {
-    const p = (notificationType: string, subtype?: string) => planNotification({ notificationType, subtype, environment: "Production" }, { reviewAccount: false });
+    const p = (notificationType: string, subtype?: string) => planNotification({ notificationType, subtype, environment: "Production" });
     expect(p("EXPIRED")).toEqual({ action: "apply", downgrade: true, pastDue: false });
     expect(p("GRACE_PERIOD_EXPIRED")).toEqual({ action: "apply", downgrade: true, pastDue: false });
     expect(p("REVOKE")).toEqual({ action: "apply", downgrade: true, pastDue: false });
@@ -263,16 +269,12 @@ describe("applyAppleTransaction (persistence injected)", () => {
     expect(r).toMatchObject({ ok: true, plan: "brokerage", active: false, changed: false, note: "stripe" });
     expect(s.rows[0]).toMatchObject({ plan: "brokerage", planStatus: "active" });
   });
-  it("a TestFlight / Sandbox purchase by an ordinary account grants nothing and writes nothing", async () => {
+  it("a TestFlight / Sandbox purchase by a brand-new ordinary account is granted (the reviewer who signs up and buys)", async () => {
     for (const environment of ["Sandbox", "Xcode", "LocalTesting"] as const) {
       const s = memStore([{ id: USER, plan: "trial", planStatus: "trialing" }]);
-      expect(await applyAppleTransaction(AGENTSHIFT, s, t({ environment }), { userId: USER })).toEqual({ ok: false, status: 409, error: SANDBOX_NOT_APPLIED });
-      expect(s.rows[0].writes).toBeUndefined();
+      expect(await applyAppleTransaction(AGENTSHIFT, s, t({ environment, productId: AS_PRO }), { userId: USER }), environment).toMatchObject({ ok: true, plan: "pro", active: true, changed: true });
+      expect(s.rows[0], environment).toMatchObject({ plan: "pro", billingSource: "apple" });
     }
-  });
-  it("a Sandbox purchase by the flagged review account is granted (so review can test the purchase)", async () => {
-    const s = memStore([{ id: USER, plan: "trial", reviewAccount: true }]);
-    expect(await applyAppleTransaction(AGENTSHIFT, s, t({ environment: "Sandbox", productId: AS_PRO }), { userId: USER })).toMatchObject({ ok: true, plan: "pro", active: true });
   });
   it("a stale replay writes nothing at all", async () => {
     const s = memStore([{ id: USER, plan: "pro", billingSource: "apple", appleOriginalTransactionId: "2000000000", appleExpiresAt: FUTURE + DAY }]);
@@ -336,11 +338,19 @@ describe("handleAppStoreNotification (ASSN v2)", () => {
     expect(r.body.result).toBe("trial:inactive");
     expect(store.rows[0]).toMatchObject({ plan: "trial", billingSource: null });
   });
-  it("a Sandbox DID_RENEW is ignored, even for the review account", async () => {
-    const { store, d } = deps([{ id: USER, plan: "trial", reviewAccount: true }]);
+  it("a Sandbox DID_RENEW is ignored for any account", async () => {
+    const { store, d } = deps([{ id: USER, plan: "trial" }]);
     const r = await handleAppStoreNotification(notif("DID_RENEW", t({ environment: "Sandbox" })), d);
     expect(r.body.result).toBe("ignored:sandbox");
     expect(store.rows[0].plan).toBe("trial");
+  });
+  it("a TestFlight plan lapses with the sandbox subscription: Sandbox SUBSCRIBED grants an unflagged account, Sandbox EXPIRED ends it", async () => {
+    const { store, d } = deps([{ id: USER, plan: "trial" }]);
+    expect((await handleAppStoreNotification(notif("SUBSCRIBED", t({ environment: "Sandbox", productId: AS_PRO })), d)).body.result).toBe("pro");
+    expect(store.rows[0]).toMatchObject({ plan: "pro", billingSource: "apple" });
+    expect((await handleAppStoreNotification(notif("DID_RENEW", t({ environment: "Sandbox", productId: AS_PRO })), d)).body.result).toBe("ignored:sandbox");
+    expect((await handleAppStoreNotification(notif("EXPIRED", t({ environment: "Sandbox", productId: AS_PRO })), d)).body.result).toBe("trial:inactive");
+    expect(store.rows[0]).toMatchObject({ plan: "trial", billingSource: null });
   });
   it("auto-renew turned off is informational; another app's notification is acknowledged and ignored", async () => {
     const { store, d } = deps([{ id: USER, plan: "pro", billingSource: "apple", appleOriginalTransactionId: "2000000000" }]);

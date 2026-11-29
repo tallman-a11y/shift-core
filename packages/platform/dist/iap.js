@@ -63,7 +63,6 @@ function verifyAppleJws(jws, opts = {}) {
 function isTestEnvironment(environment) {
   return environment === "Sandbox" || environment === "Xcode" || environment === "LocalTesting";
 }
-var SANDBOX_NOT_APPLIED = "This was an App Store test purchase (TestFlight or Sandbox), so it doesn\u2019t change your account. You were not charged.";
 var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function tokenAccountId(tx) {
   return typeof tx.appAccountToken === "string" && UUID_RE.test(tx.appAccountToken) ? tx.appAccountToken.toLowerCase() : null;
@@ -118,9 +117,6 @@ function decideAppleGrant(config, a, input) {
     if (a.stripeActive && livePlan(config, a)) return { kind: "record", reason: "stripe" };
     return { kind: "end", plan: baseline(config) };
   }
-  if (isTestEnvironment(input.environment) && a.reviewAccount !== true) {
-    return { kind: "refuse", status: 409, error: SANDBOX_NOT_APPLIED };
-  }
   const rank = (p) => planRank(config, p);
   if (isStripeBilled(config, a)) {
     const policy = config.apple?.onStripeBilled ?? "refuse";
@@ -152,12 +148,9 @@ var INFORMATIONAL_NOTIFICATIONS = /* @__PURE__ */ new Set([
   "MIGRATION",
   "RESCIND_CONSENT"
 ]);
-function planNotification(n, opts) {
+function planNotification(n) {
   if (INFORMATIONAL_NOTIFICATIONS.has(n.notificationType)) return { action: "ignore", reason: "informational" };
-  if (isTestEnvironment(n.environment)) {
-    if (n.notificationType === "DID_RENEW") return { action: "ignore", reason: "sandbox" };
-    if (!ENDED_NOTIFICATIONS.has(n.notificationType) && !opts.reviewAccount) return { action: "ignore", reason: "sandbox" };
-  }
+  if (isTestEnvironment(n.environment) && n.notificationType === "DID_RENEW") return { action: "ignore", reason: "sandbox" };
   return {
     action: "apply",
     downgrade: ENDED_NOTIFICATIONS.has(n.notificationType),
@@ -225,8 +218,7 @@ async function handleAppStoreNotification(signedPayload, deps) {
     }
     const kind = apple.products[tx.productId]?.kind ?? "account";
     accountId = await deps.store.findByOriginalTransaction(tx.originalTransactionId, kind) ?? tokenAccountId(tx);
-    const reviewAccount = accountId ? deps.isReviewAccount ? await deps.isReviewAccount(accountId, kind) : (await deps.store.loadAccount(accountId, kind))?.reviewAccount === true : false;
-    const plan = planNotification({ notificationType: n.notificationType, subtype: n.subtype, environment: n.data.environment ?? tx.environment }, { reviewAccount });
+    const plan = planNotification({ notificationType: n.notificationType, subtype: n.subtype, environment: n.data.environment ?? tx.environment });
     if (plan.action === "ignore") {
       result = `ignored:${plan.reason}`;
     } else {
@@ -260,4 +252,4 @@ async function verifyAndApplyTransaction(signedTransaction, deps) {
   return { status: 200, body: { ok: true, plan: r.plan, active: r.active, expiresAt: r.expiresAt, ...r.note ? { note: r.note } : {} } };
 }
 
-export { APPLE_ROOT_G3_SHA256, AppleJwsError, ENDED_NOTIFICATIONS, INFORMATIONAL_NOTIFICATIONS, SANDBOX_NOT_APPLIED, applyAppleTransaction, decideAppleGrant, handleAppStoreNotification, isFlaggedReviewAccount, isStripeBilled, isTestEnvironment, planNotification, purchaseBlock, resolveSubscriptionOwner, tokenAccountId, transactionEnded, verifyAndApplyTransaction, verifyAppleJws };
+export { APPLE_ROOT_G3_SHA256, AppleJwsError, ENDED_NOTIFICATIONS, INFORMATIONAL_NOTIFICATIONS, applyAppleTransaction, decideAppleGrant, handleAppStoreNotification, isFlaggedReviewAccount, isStripeBilled, isTestEnvironment, planNotification, purchaseBlock, resolveSubscriptionOwner, tokenAccountId, transactionEnded, verifyAndApplyTransaction, verifyAppleJws };

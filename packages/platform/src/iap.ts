@@ -6,8 +6,7 @@
  *     src/lib/apple-iap.ts — RealShift's verifier (approved 11/24) hardened against
  *     unreadable headers / chains / payloads and non-string input.
  *   - The grant decision: AgentShift origin/build2/backend src/lib/apple-iap.ts (e78e32b)
- *     decideApply — demo refused; a TEST purchase (Sandbox / TestFlight / Xcode) grants
- *     only to a flagged review/test account; an active purchase on a Stripe-billed
+ *     decideApply — demo refused; an active purchase on a Stripe-billed
  *     account is refused (never double-bill); a hand-set plan at or above the product
  *     is recorded only; an END lowers only a plan Apple set and never one a live Stripe
  *     subscription pays for. Plus FundShift's founder rule (never touched) and its
@@ -17,9 +16,15 @@
  *   - Ownership: all three agree — the account already linked to the original
  *     transaction wins, then StoreKit's appAccountToken, then the signed-in caller; a
  *     subscription can never be claimed by a second account (409).
- *   - Notifications: AgentShift build2/backend planNotification (Sandbox DID_RENEW is
- *     NEVER re-applied, even for a review account — RealShift 2026-11-08; a Sandbox END
- *     always applies; other Sandbox notices only for flagged accounts) and its
+ *   - Sandbox / TestFlight: RealShift's APPROVED rule (apps/web/lib/appleIap.ts and
+ *     api/billing/apple/notifications, approved 11/24). A test purchase is applied for
+ *     ANY account — App Review buys in the sandbox, often on an account it just made,
+ *     and refusing it is the 2.1(b) "error when we tapped Subscribe" rejection
+ *     (RealShift 11/16). A Sandbox DID_RENEW is never re-applied (RealShift 11/08); a
+ *     Sandbox EXPIRED / REFUND always applies, so a TestFlight plan lapses with the
+ *     sandbox subscription. (platform-0.1 briefly refused test grants to unflagged
+ *     accounts; that was reverted 2026-11-28.)
+ *   - Notifications: AgentShift planNotification and its
  *     notificationUUID idempotency; FundShift's handling of REFUND_REVERSED and
  *     DID_CHANGE_RENEWAL_PREF (applied, so a reversed refund restores access and an
  *     upgrade lands even when the app never posts it) and of another app's bundle (200).
@@ -144,10 +149,6 @@ export function isTestEnvironment(environment: string | null | undefined): boole
   return environment === "Sandbox" || environment === "Xcode" || environment === "LocalTesting";
 }
 
-/** What the app shows when a test purchase is not applied. Neutral: no price, no plan. */
-export const SANDBOX_NOT_APPLIED =
-  "This was an App Store test purchase (TestFlight or Sandbox), so it doesn’t change your account. You were not charged.";
-
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** StoreKit's appAccountToken is the account id the app passed at purchase (lower-cased), or null. */
@@ -202,7 +203,10 @@ export interface AppleAccountState {
   stripeActive?: boolean;
   isDemo?: boolean;
   isFounder?: boolean;
-  /** Flagged App Review / internal test account (may receive test-environment grants). */
+  /**
+   * @deprecated Not read by any decision: a test-environment purchase is applied for
+   * every account (RealShift parity). Kept so existing stores still type-check.
+   */
   reviewAccount?: boolean;
   /** The plan a team / brokerage / org seat confers, if any. */
   seatPlan?: string | null;
@@ -262,13 +266,16 @@ export interface DecideInput {
   /** False for expired / refunded / revoked, or a downgrade notification. */
   active: boolean;
   pastDue?: boolean;
+  /** Informational only: a Sandbox / TestFlight purchase decides exactly like a production one. */
   environment?: string | null;
   tx?: Pick<AppleTransaction, "originalTransactionId" | "expiresDate" | "revocationDate">;
 }
 
 /**
  * What a verified, owned transaction does to the account. The grant NEVER lowers a
- * Stripe, seat or hand-set tier, and an end only ever lowers a plan Apple set.
+ * Stripe, seat, founder or hand-set tier, and an end only ever lowers a plan Apple set.
+ * A test-environment (Sandbox / TestFlight / Xcode) purchase is decided exactly like a
+ * production one, for any account (RealShift's approved rule).
  */
 export function decideAppleGrant(config: Cfg, a: AppleAccountState, input: DecideInput): AppleDecision {
   const name = config.product.name;
@@ -287,10 +294,6 @@ export function decideAppleGrant(config: Cfg, a: AppleAccountState, input: Decid
     // A Stripe subscription bought on the web after the Apple one owns the plan now.
     if (a.stripeActive && livePlan(config, a)) return { kind: "record", reason: "stripe" };
     return { kind: "end", plan: baseline(config) };
-  }
-
-  if (isTestEnvironment(input.environment) && a.reviewAccount !== true) {
-    return { kind: "refuse", status: 409, error: SANDBOX_NOT_APPLIED };
   }
 
   const rank = (p: string | null | undefined) => planRank(config, p);
@@ -327,19 +330,17 @@ export type NotificationPlan =
   | { action: "apply"; downgrade: boolean; pastDue: boolean };
 
 /**
- * What a notification does.
+ * What a notification does (RealShift api/billing/apple/notifications).
  *  - Sandbox DID_RENEW is never re-applied (sandbox subscriptions renew every few
  *    minutes; re-applying kept flipping RealShift's reset review account back to Pro).
- *  - A Sandbox END always applies: it can only lower a plan Apple set.
- *  - Any other Sandbox notice applies only to a flagged review/test account.
+ *  - A Sandbox END (EXPIRED / REFUND / REVOKE) always applies, so a TestFlight plan
+ *    lapses with the sandbox subscription. It can only lower a plan Apple set.
+ *  - Every other Sandbox notice applies like a production one, for any account.
  *  - DID_FAIL_TO_RENEW keeps access (billing retry); pastDue is true outside the grace period.
  */
-export function planNotification(n: { notificationType: string; subtype?: string; environment?: string | null }, opts: { reviewAccount: boolean }): NotificationPlan {
+export function planNotification(n: { notificationType: string; subtype?: string; environment?: string | null }): NotificationPlan {
   if (INFORMATIONAL_NOTIFICATIONS.has(n.notificationType)) return { action: "ignore", reason: "informational" };
-  if (isTestEnvironment(n.environment)) {
-    if (n.notificationType === "DID_RENEW") return { action: "ignore", reason: "sandbox" };
-    if (!ENDED_NOTIFICATIONS.has(n.notificationType) && !opts.reviewAccount) return { action: "ignore", reason: "sandbox" };
-  }
+  if (isTestEnvironment(n.environment) && n.notificationType === "DID_RENEW") return { action: "ignore", reason: "sandbox" };
   return {
     action: "apply",
     downgrade: ENDED_NOTIFICATIONS.has(n.notificationType),
@@ -445,7 +446,7 @@ export interface NotificationDeps {
   config: Cfg;
   store: AppleIapStore;
   events: AppleEventLog;
-  /** Is this account a flagged review/test account? Default: loadAccount(...).reviewAccount. */
+  /** @deprecated Not read: test-environment notifications apply for every account (RealShift parity). */
   isReviewAccount?: (accountId: string, kind: string) => Promise<boolean>;
   /** Tests only. */
   rootSha256?: string;
@@ -484,12 +485,7 @@ export async function handleAppStoreNotification(signedPayload: unknown, deps: N
     }
     const kind = apple.products[tx.productId]?.kind ?? "account";
     accountId = (await deps.store.findByOriginalTransaction(tx.originalTransactionId, kind)) ?? tokenAccountId(tx);
-    const reviewAccount = accountId
-      ? deps.isReviewAccount
-        ? await deps.isReviewAccount(accountId, kind)
-        : (await deps.store.loadAccount(accountId, kind))?.reviewAccount === true
-      : false;
-    const plan = planNotification({ notificationType: n.notificationType, subtype: n.subtype, environment: n.data.environment ?? tx.environment }, { reviewAccount });
+    const plan = planNotification({ notificationType: n.notificationType, subtype: n.subtype, environment: n.data.environment ?? tx.environment });
     if (plan.action === "ignore") {
       result = `ignored:${plan.reason}`;
     } else {

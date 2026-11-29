@@ -97,15 +97,16 @@ What it exports:
 Where each part comes from:
 - **Verifier:** FundShift fix/iap `appleIap.ts` (`c5f4cc94`), which equals the AgentShift hardening.
 - **Grant decision:** AgentShift build2/backend `decideApply` (`e78e32b`). It adds three rules from FundShift: the founder rule, the stale-replay rule, and REFUND_REVERSED / DID_CHANGE_RENEWAL_PREF being applied. On top of those it adds a seat rule.
-- **Sandbox rule:** AgentShift build2/backend.
+- **Sandbox rule:** RealShift's approved rule (`apps/web/lib/appleIap.ts` + `api/billing/apple/notifications`, approved 11/24). platform-0.1 briefly refused test grants to unflagged accounts; `platform-0.1-sandbox` reverted that (2026-11-28) because App Review buys in the sandbox, often on an account it just made.
 - **Idempotency:** `notificationUUID` (AS + FS).
 
 **Rules the IAP module now enforces for every product.** All of them are in `decideAppleGrant`, a pure function. Persistence is injected through `AppleIapStore`.
 
 - The account already linked to the original transaction wins, then the `appAccountToken`, then the signed-in caller. Another account's subscription is a **409**.
-- A test purchase (Sandbox, TestFlight, Xcode) grants **only to a flagged review or test account**. Everyone else gets a 409 with a neutral message, and nothing is written.
-- A Sandbox `DID_RENEW` is never re-applied, even for the review account (RealShift 11/08). A Sandbox END always applies, because it only lowers an Apple-set plan.
-- **The grant never lowers a Stripe, seat or hand-set tier.**
+- A test purchase (Sandbox, TestFlight, Xcode) **is applied for any account**, exactly like a production one. Refusing it is the 2.1(b) "an error message showed when we tapped Subscribe" rejection (RealShift 11/16).
+- A Sandbox `DID_RENEW` is never re-applied (RealShift 11/08). A Sandbox EXPIRED / REFUND always applies, so a TestFlight plan lapses when the sandbox subscription ends; it only lowers an Apple-set plan. Every other Sandbox notice applies like a production one.
+- `AppleAccountState.reviewAccount` and `NotificationDeps.isReviewAccount` are deprecated and no longer read.
+- **The grant never lowers a Stripe, seat, founder or hand-set tier**, in any environment.
   - Stripe-billed: refuse (default), or raise-only.
   - Seat or hand-set plan at or above the product: the Apple IDs are recorded only.
   - An END lowers only a plan Apple set, and never one a live Stripe subscription pays for.
@@ -287,7 +288,7 @@ Every product passes these rules: `config/valid`, `shell/stamp-script`, `shell/n
 | `native-iap.ts` | `bridges.nativeIapAvailable / openNativeSubscribe / nativePlanFor / announcePlanRequired`, `PLAN_REQUIRED_EVENT`; `useNativeIap(bridges)` from `/react` |
 | `native-sign-out.ts` | `bridges.signOutEverywhere / notifyShellSignOut` (same semantics: local scope, returns `inApp`) |
 | `native-speech.ts`, `server-recognition.ts` gates, `transcript.ts` | `/speech` (`createNativeSpeech`, `shouldTranscribe`, `cleanTranscript`, `preferServerRecognition`, `chooseSpeechEngine`). Keep the MediaRecorder recorder itself. |
-| `apple-iap.ts` | `/iap`. Implement `AppleIapStore` over `agents`: `reviewAccount ← apple_review_account`, `stripeActive ← !!stripe_subscription_id && plan_status != canceled`, `seatPlan ← seatConferredPlan(seat)`. The `grant` / `end` writes are unchanged (`plan_status: canceled` on end). The routes become `verifyAndApplyTransaction` / `handleAppStoreNotification` with an `apple_iap_events` log. |
+| `apple-iap.ts` | `/iap`. Implement `AppleIapStore` over `agents`: `stripeActive ← !!stripe_subscription_id && plan_status != canceled`, `seatPlan ← seatConferredPlan(seat)`. The `grant` / `end` writes are unchanged (`plan_status: canceled` on end). The routes become `verifyAndApplyTransaction` / `handleAppStoreNotification` with an `apple_iap_events` log. |
 | `shell-copy.ts` | `createShellCopy({ shellFeature, webFeature })` + `trialNotification` |
 | `shell-commerce-scan.ts` + `shell-commerce.test.ts` | conformance `shell/commerce-free`. Move `ALLOWED` into `allow` (`why` becomes `reason`, `hits` stays `hits`). Use `paths.marketing: ["src/components/landing"]` and keep `LegalPage` in scope. |
 | `moderation.ts` (pure part) | `/moderation` (keep `resolveReportTarget` / `loadThreadState`, which hold the table logic) |
@@ -307,7 +308,7 @@ Every product passes these rules: `config/valid`, `shell/stamp-script`, `shell/n
 |---|---|
 | `shell.ts`, `shell.server.ts`, `useShell.ts` | `createShell(platform)` (config `attr: "data-native-shell"` keeps the CSS selectors), `isStoreShell`, `useShell` |
 | `nativeIap.ts` (fix/iap) | `bridges` (`canNativeSubscribe` becomes `nativeIapAvailable`); the message still carries `tier` |
-| `appleIap.ts` (fix/iap) | `/iap` with `onStripeBilled: "raise-only"` to keep today's behaviour, **or** switch to `"refuse"` (Tyler decides, see section 7). `isFlaggedReviewAccount(user, APPLE_IAP_REVIEW_ACCOUNTS)` feeds `reviewAccount`. `decideApplePlan`'s trial-clock rule stays in the store's `write` (on `end`, set `trial_ends_at` when it is null). |
+| `appleIap.ts` (fix/iap) | `/iap` with `onStripeBilled: "raise-only"` to keep today's behaviour, **or** switch to `"refuse"` (Tyler decides, see section 7). **Behaviour change:** a Sandbox purchase by an account not in `APPLE_IAP_REVIEW_ACCOUNTS` now grants (RealShift parity); the list no longer gates IAP. `decideApplePlan`'s trial-clock rule stays in the store's `write` (on `end`, set `trial_ends_at` when it is null). |
 | `app/api/billing/apple/notifications/route.ts` (fix/iap) | `handleAppStoreNotification` (idempotency, other-app 200, 5xx-retry are all in the package) |
 | `checkoutGuard.ts` (fix/iap) | `/checkout` |
 | `cron-auth.ts` | `/cron` |
@@ -326,7 +327,7 @@ Every product passes these rules: `config/valid`, `shell/stamp-script`, `shell/n
 | `shell.ts` (`SHELL_*`, `isShellUA`, `isShellRequest`, `detectShellClient`, `SHELL_STAMP_SCRIPT`, `SHELL_APP_RULE`) | `shell.*` and `shell.appRule` (identical text with the product name) |
 | `shell.server.ts`, `useShell.ts` | `/next` `isStoreShell`, `/react` `useShell` |
 | `nativeIap.ts`, `nativeSignOut.ts`, `nativeSpeech.ts` | `bridges`, `speech`. **Behaviour change:** `signOutEverywhere` signs out with `scope: "local"`, not global. AppNav / ProfileForm already do that by hand. |
-| `appleIap.ts` | `/iap`. The store maps `kind: "owner" → profiles(subscription_tier, billing_source)` and `"contractor" → contractors(plan, billing_source)`. The baseline on `end` is `starter` (owner) or `invited` (contractor); the store chooses it by kind. **Behaviour changes:** a Sandbox purchase by a non-flagged account no longer grants; an active Apple purchase on a Stripe-billed owner is refused (409); a stale replay is ignored. |
+| `appleIap.ts` | `/iap`. The store maps `kind: "owner" → profiles(subscription_tier, billing_source)` and `"contractor" → contractors(plan, billing_source)`. The baseline on `end` is `starter` (owner) or `invited` (contractor); the store chooses it by kind. **Behaviour changes:** an active Apple purchase on a Stripe-billed owner is refused (409); a stale replay is ignored. |
 | `botSignals.ts`, `reportClientError.ts`, `siteVisits.ts` `isBotUserAgent` | `/bot`, `/errors` (same order; the reporter adds the per-tab cap and the text/plain body) |
 | `rateLimit.ts` | `createRateLimiter({ namespace: "realshift" })`. Note: keys move from `rl:<key>` to `rl:realshift:<key>`, which resets the current windows once (harmless: every window is an hour or less). |
 | `cron-auth.ts` | `/cron` `requireCron`. **This fixes the timing compare and the fail-open outside production.** |
@@ -361,4 +362,4 @@ Re-archive with `git archive` (read-only), then run `node dryrun.mjs <archive di
 ## 7. Open decisions for Tyler
 
 1. **Apple purchase on a Stripe-billed account.** AgentShift **refuses** it (409, "ask Apple for a refund"), so a customer is never billed twice. FundShift **raises the plan** when the Apple tier is higher, which leaves Stripe billing the old plan. The default is `refuse`, and FundShift's config keeps `raise-only` until you choose.
-2. **RealShift IAP behaviour changes** on migration: Sandbox grants only to flagged accounts, and the refuse policy applies. Both match the newer AgentShift rules. RealShift needs `apple_review_account` (or `APPLE_IAP_REVIEW_ACCOUNTS`) set for its review login.
+2. **RealShift IAP behaviour changes** on migration: the refuse policy applies, matching AgentShift. The Sandbox rule does NOT change: test purchases grant for any account, as in RealShift's approved build.

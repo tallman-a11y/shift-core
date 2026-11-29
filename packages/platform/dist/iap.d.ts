@@ -55,8 +55,6 @@ interface AppleNotification {
 }
 /** Not a real-money App Store purchase: TestFlight, sandbox testers, Xcode, StoreKit testing. */
 declare function isTestEnvironment(environment: string | null | undefined): boolean;
-/** What the app shows when a test purchase is not applied. Neutral: no price, no plan. */
-declare const SANDBOX_NOT_APPLIED = "This was an App Store test purchase (TestFlight or Sandbox), so it doesn\u2019t change your account. You were not charged.";
 /** StoreKit's appAccountToken is the account id the app passed at purchase (lower-cased), or null. */
 declare function tokenAccountId(tx: Pick<AppleTransaction, "appAccountToken">): string | null;
 /** The transaction is over: expired, revoked or refunded. */
@@ -96,7 +94,10 @@ interface AppleAccountState {
     stripeActive?: boolean;
     isDemo?: boolean;
     isFounder?: boolean;
-    /** Flagged App Review / internal test account (may receive test-environment grants). */
+    /**
+     * @deprecated Not read by any decision: a test-environment purchase is applied for
+     * every account (RealShift parity). Kept so existing stores still type-check.
+     */
     reviewAccount?: boolean;
     /** The plan a team / brokerage / org seat confers, if any. */
     seatPlan?: string | null;
@@ -141,12 +142,15 @@ interface DecideInput {
     /** False for expired / refunded / revoked, or a downgrade notification. */
     active: boolean;
     pastDue?: boolean;
+    /** Informational only: a Sandbox / TestFlight purchase decides exactly like a production one. */
     environment?: string | null;
     tx?: Pick<AppleTransaction, "originalTransactionId" | "expiresDate" | "revocationDate">;
 }
 /**
  * What a verified, owned transaction does to the account. The grant NEVER lowers a
- * Stripe, seat or hand-set tier, and an end only ever lowers a plan Apple set.
+ * Stripe, seat, founder or hand-set tier, and an end only ever lowers a plan Apple set.
+ * A test-environment (Sandbox / TestFlight / Xcode) purchase is decided exactly like a
+ * production one, for any account (RealShift's approved rule).
  */
 declare function decideAppleGrant(config: Cfg, a: AppleAccountState, input: DecideInput): AppleDecision;
 /** Subscription is over: back to the baseline plan. */
@@ -162,19 +166,18 @@ type NotificationPlan = {
     pastDue: boolean;
 };
 /**
- * What a notification does.
+ * What a notification does (RealShift api/billing/apple/notifications).
  *  - Sandbox DID_RENEW is never re-applied (sandbox subscriptions renew every few
  *    minutes; re-applying kept flipping RealShift's reset review account back to Pro).
- *  - A Sandbox END always applies: it can only lower a plan Apple set.
- *  - Any other Sandbox notice applies only to a flagged review/test account.
+ *  - A Sandbox END (EXPIRED / REFUND / REVOKE) always applies, so a TestFlight plan
+ *    lapses with the sandbox subscription. It can only lower a plan Apple set.
+ *  - Every other Sandbox notice applies like a production one, for any account.
  *  - DID_FAIL_TO_RENEW keeps access (billing retry); pastDue is true outside the grace period.
  */
 declare function planNotification(n: {
     notificationType: string;
     subtype?: string;
     environment?: string | null;
-}, opts: {
-    reviewAccount: boolean;
 }): NotificationPlan;
 /** The Apple columns every product records on the account row. */
 interface AppleIds {
@@ -240,7 +243,7 @@ interface NotificationDeps {
     config: Cfg;
     store: AppleIapStore;
     events: AppleEventLog;
-    /** Is this account a flagged review/test account? Default: loadAccount(...).reviewAccount. */
+    /** @deprecated Not read: test-environment notifications apply for every account (RealShift parity). */
     isReviewAccount?: (accountId: string, kind: string) => Promise<boolean>;
     /** Tests only. */
     rootSha256?: string;
@@ -267,4 +270,4 @@ declare function verifyAndApplyTransaction(signedTransaction: unknown, deps: {
     body: Record<string, unknown>;
 }>;
 
-export { APPLE_ROOT_G3_SHA256, type AppleAccountState, type AppleDecision, type AppleEnvironment, type AppleEventLog, type AppleIapStore, type AppleIds, AppleJwsError, type AppleNotification, type AppleRenewalInfo, type AppleTransaction, type ApplyResult, type DecideInput, ENDED_NOTIFICATIONS, INFORMATIONAL_NOTIFICATIONS, type NotificationDeps, type NotificationPlan, type OwnerDecision, type PurchaseBlock, SANDBOX_NOT_APPLIED, applyAppleTransaction, decideAppleGrant, handleAppStoreNotification, isFlaggedReviewAccount, isStripeBilled, isTestEnvironment, planNotification, purchaseBlock, resolveSubscriptionOwner, tokenAccountId, transactionEnded, verifyAndApplyTransaction, verifyAppleJws };
+export { APPLE_ROOT_G3_SHA256, type AppleAccountState, type AppleDecision, type AppleEnvironment, type AppleEventLog, type AppleIapStore, type AppleIds, AppleJwsError, type AppleNotification, type AppleRenewalInfo, type AppleTransaction, type ApplyResult, type DecideInput, ENDED_NOTIFICATIONS, INFORMATIONAL_NOTIFICATIONS, type NotificationDeps, type NotificationPlan, type OwnerDecision, type PurchaseBlock, applyAppleTransaction, decideAppleGrant, handleAppStoreNotification, isFlaggedReviewAccount, isStripeBilled, isTestEnvironment, planNotification, purchaseBlock, resolveSubscriptionOwner, tokenAccountId, transactionEnded, verifyAndApplyTransaction, verifyAppleJws };
