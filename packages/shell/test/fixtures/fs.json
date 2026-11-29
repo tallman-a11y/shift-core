@@ -1,0 +1,88 @@
+{
+  "source": "fs mobile app.json/eas.json/package.json (trimmed, 2026-11-29)",
+  "expo": {
+    "name": "FundShift",
+    "version": "1.1.0",
+    "scheme": "lendshift",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/<project>"
+    },
+    "ios": {
+      "bundleIdentifier": "com.allshiftai.lendshift",
+      "supportsTablet": true,
+      "buildNumber": "30",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Take a photo of a document to upload it to a deal.",
+        "NSPhotoLibraryUsageDescription": "Choose a profile photo, a company logo, or borrower documents to upload."
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-iap",
+      "expo-web-browser",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "static"
+          }
+        }
+      ],
+      "expo-document-picker",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "FundShift uses the microphone so you can talk to Hey Shift, your AI assistant.",
+          "speechRecognitionPermission": "FundShift uses speech recognition to turn your voice into commands for Hey Shift."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "FundShift uses the microphone so you can talk to Hey Shift, your AI assistant.",
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
+      "expo-notifications",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "resizeMode": "cover",
+          "backgroundColor": "#060d0f"
+        }
+      ],
+      "expo-asset"
+    ]
+  },
+  "eas": {
+    "cli": {
+      "appVersionSource": "remote"
+    },
+    "build": {
+      "production": {
+        "autoIncrement": true,
+        "channel": "production"
+      }
+    },
+    "submit": {
+      "production": {}
+    }
+  },
+  "pkg": {
+    "dependencies": {
+      "expo": "~56.0.11",
+      "expo-file-system": "~56.0.8",
+      "expo-iap": "5.0.1",
+      "expo-notifications": "~56.0.12",
+      "expo-speech-recognition": "^56.0.1",
+      "expo-updates": "~56.0.28",
+      "react-native-webview": "13.16.1"
+    }
+  }
+}

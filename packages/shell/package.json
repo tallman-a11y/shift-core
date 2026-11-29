@@ -1,0 +1,167 @@
+{
+  "name": "@allshift/shell",
+  "version": "0.1.0",
+  "description": "Shift family shared mobile app shell (Expo / React Native): the canvas WebView, Apple IAP, the subscribe screen, the native speech bridge, account helpers, push routing, telemetry, OTA-at-launch and the OTA preflight. Product specifics go through defineShell({...}).",
+  "license": "UNLICENSED",
+  "private": false,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "react-native": "./dist/index.js",
+  "sideEffects": false,
+  "bin": {
+    "shift-ota-preflight": "./bin/ota-preflight.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./rules": {
+      "types": "./dist/rules.d.ts",
+      "default": "./dist/rules.js"
+    },
+    "./canvas": {
+      "types": "./dist/canvas/index.d.ts",
+      "default": "./dist/canvas/index.js"
+    },
+    "./iap": {
+      "types": "./dist/iap/index.d.ts",
+      "default": "./dist/iap/index.js"
+    },
+    "./subscribe": {
+      "types": "./dist/iap/SubscribeScreen.d.ts",
+      "default": "./dist/iap/SubscribeScreen.js"
+    },
+    "./speech": {
+      "types": "./dist/speech/index.d.ts",
+      "default": "./dist/speech/index.js"
+    },
+    "./account": {
+      "types": "./dist/account/index.d.ts",
+      "default": "./dist/account/index.js"
+    },
+    "./forgot-password": {
+      "types": "./dist/account/ForgotPasswordScreen.d.ts",
+      "default": "./dist/account/ForgotPasswordScreen.js"
+    },
+    "./push": {
+      "types": "./dist/push/index.d.ts",
+      "default": "./dist/push/index.js"
+    },
+    "./push-routing": {
+      "types": "./dist/push/routing.d.ts",
+      "default": "./dist/push/routing.js"
+    },
+    "./telemetry": {
+      "types": "./dist/telemetry.d.ts",
+      "default": "./dist/telemetry.js"
+    },
+    "./updates": {
+      "types": "./dist/updates.d.ts",
+      "default": "./dist/updates.js"
+    },
+    "./duo": {
+      "types": "./dist/duo.d.ts",
+      "default": "./dist/duo.js"
+    },
+    "./markdown": {
+      "types": "./dist/markdown/index.d.ts",
+      "default": "./dist/markdown/index.js"
+    },
+    "./review": {
+      "types": "./dist/review/checklist.d.ts",
+      "default": "./dist/review/checklist.js"
+    },
+    "./ota-preflight": "./bin/ota-preflight.mjs",
+    "./app.plugin": "./app.plugin.cjs",
+    "./app.plugin.js": "./app.plugin.cjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "app.plugin.js",
+    "app.plugin.cjs",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "type-check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "expo": ">=54",
+    "expo-constants": ">=18",
+    "expo-device": ">=8",
+    "expo-iap": ">=5.0.1 <6",
+    "expo-notifications": ">=0.32",
+    "expo-router": ">=6",
+    "expo-speech-recognition": ">=3.1.3",
+    "expo-updates": ">=29",
+    "expo-web-browser": ">=15",
+    "react": ">=19.1",
+    "react-native": ">=0.81",
+    "react-native-safe-area-context": ">=5.6",
+    "react-native-webview": ">=13.15"
+  },
+  "peerDependenciesMeta": {
+    "expo-device": {
+      "optional": true
+    },
+    "expo-iap": {
+      "optional": true
+    },
+    "expo-notifications": {
+      "optional": true
+    },
+    "expo-router": {
+      "optional": true
+    },
+    "expo-speech-recognition": {
+      "optional": true
+    },
+    "expo-updates": {
+      "optional": true
+    },
+    "expo-web-browser": {
+      "optional": true
+    },
+    "react-native-safe-area-context": {
+      "optional": true
+    },
+    "react-native-webview": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "~19.1.0",
+    "expo": "~54.0.33",
+    "expo-constants": "~18.0.13",
+    "expo-device": "~8.0.10",
+    "expo-iap": "5.0.1",
+    "expo-notifications": "~0.32.17",
+    "expo-router": "~6.0.23",
+    "expo-speech-recognition": "^3.1.3",
+    "expo-updates": "~29.0.18",
+    "expo-web-browser": "~15.0.10",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-safe-area-context": "~5.6.0",
+    "react-native-webview": "13.15.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.11",
+    "@types/node": "^20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "shift",
+    "expo",
+    "react-native",
+    "webview",
+    "app-shell",
+    "in-app-purchase"
+  ]
+}

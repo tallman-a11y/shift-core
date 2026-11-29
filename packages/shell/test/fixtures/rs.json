@@ -1,0 +1,87 @@
+{
+  "source": "rs mobile app.json/eas.json/package.json (trimmed, 2026-11-29)",
+  "expo": {
+    "name": "RealShift",
+    "version": "1.1.1",
+    "scheme": "realshift",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/<project>"
+    },
+    "ios": {
+      "bundleIdentifier": "com.allmanshift.realshift",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Allow RealShift to recognize your speech for voice input to Ask Shift.",
+        "NSMicrophoneUsageDescription": "Allow RealShift to use your microphone for voice input to Ask Shift.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-iap",
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "DEFAULT"
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow RealShift to use your microphone for voice input to Ask Shift.",
+          "speechRecognitionPermission": "Allow RealShift to recognize your speech for voice input to Ask Shift."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow RealShift to access your photos for ShiftLens property analysis.",
+          "cameraPermission": "Allow RealShift to use your camera to photograph properties for ShiftLens analysis."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow RealShift to use your location to scout nearby properties in Drive for Dollars."
+        }
+      ]
+    ]
+  },
+  "eas": {
+    "cli": {
+      "appVersionSource": "remote"
+    },
+    "build": {
+      "production": {
+        "autoIncrement": true,
+        "channel": "production"
+      }
+    },
+    "submit": {
+      "production": {
+        "android": {
+          "serviceAccountKeyPath": "<redacted>",
+          "track": "internal"
+        }
+      }
+    }
+  },
+  "pkg": {
+    "dependencies": {
+      "expo": "~54.0.33",
+      "expo-av": "~16.0.8",
+      "expo-file-system": "~19.0.23",
+      "expo-iap": "5.0.1",
+      "expo-notifications": "~0.32.17",
+      "expo-secure-store": "~15.0.8",
+      "expo-speech-recognition": "^3.1.3",
+      "expo-updates": "~29.0.18",
+      "react-native-webview": "13.15.0"
+    }
+  }
+}

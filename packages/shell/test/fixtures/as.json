@@ -1,0 +1,72 @@
+{
+  "source": "as mobile app.json/eas.json/package.json (trimmed, 2026-11-29)",
+  "expo": {
+    "name": "AgentShift",
+    "version": "1.0.0",
+    "scheme": "agentshift",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/<project>"
+    },
+    "ios": {
+      "bundleIdentifier": "com.allmanshift.agentshift",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Allow AgentShift to recognize your speech for voice input to Hey Shift.",
+        "NSMicrophoneUsageDescription": "Allow AgentShift to use your microphone for voice input to Hey Shift.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "Allow AgentShift to choose photos from your library when you add listing photos or upload documents to ShiftDrive.",
+        "NSCameraUsageDescription": "Allow AgentShift to use your camera to capture listing photos and documents.",
+        "NSPhotoLibraryAddUsageDescription": "Allow AgentShift to save photos and documents to your library when you ask it to."
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-iap",
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "DEFAULT"
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow AgentShift to use your microphone for voice input to Hey Shift.",
+          "speechRecognitionPermission": "Allow AgentShift to recognize your speech for voice input to Hey Shift."
+        }
+      ]
+    ]
+  },
+  "eas": {
+    "cli": {
+      "appVersionSource": "remote"
+    },
+    "build": {
+      "production": {
+        "autoIncrement": true,
+        "channel": "production"
+      }
+    },
+    "submit": {
+      "production": {}
+    }
+  },
+  "pkg": {
+    "dependencies": {
+      "expo": "~54.0.33",
+      "expo-av": "~16.0.8",
+      "expo-file-system": "~19.0.24",
+      "expo-iap": "5.0.1",
+      "expo-notifications": "~0.32.17",
+      "expo-secure-store": "~15.0.8",
+      "expo-speech-recognition": "^3.1.3",
+      "expo-updates": "~29.0.18",
+      "react-native-webview": "13.15.0"
+    }
+  }
+}
