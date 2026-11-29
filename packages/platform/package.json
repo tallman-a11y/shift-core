@@ -1,0 +1,69 @@
+{
+  "name": "@allshift/platform",
+  "version": "0.1.0",
+  "description": "Shift family shared web platform: store-shell detection, native bridges (sign-out, IAP, speech), Apple IAP verification, bot + error-report filtering, rate limits, cron guard, moderation, storage-owner and host helpers. Product specifics come from one definePlatform({...}) config.",
+  "license": "UNLICENSED",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js", "require": "./dist/index.cjs" },
+    "./config": { "types": "./dist/config.d.ts", "import": "./dist/config.js", "require": "./dist/config.cjs" },
+    "./shell": { "types": "./dist/shell.d.ts", "import": "./dist/shell.js", "require": "./dist/shell.cjs" },
+    "./shell-copy": { "types": "./dist/shell-copy.d.ts", "import": "./dist/shell-copy.js", "require": "./dist/shell-copy.cjs" },
+    "./bridges": { "types": "./dist/bridges.d.ts", "import": "./dist/bridges.js", "require": "./dist/bridges.cjs" },
+    "./speech": { "types": "./dist/speech.d.ts", "import": "./dist/speech.js", "require": "./dist/speech.cjs" },
+    "./react": { "types": "./dist/react.d.ts", "import": "./dist/react.js", "require": "./dist/react.cjs" },
+    "./next": { "types": "./dist/next.d.ts", "import": "./dist/next.js", "require": "./dist/next.cjs" },
+    "./bot": { "types": "./dist/bot.d.ts", "import": "./dist/bot.js", "require": "./dist/bot.cjs" },
+    "./errors": { "types": "./dist/errors.d.ts", "import": "./dist/errors.js", "require": "./dist/errors.cjs" },
+    "./rate-limit": { "types": "./dist/rate-limit.d.ts", "import": "./dist/rate-limit.js", "require": "./dist/rate-limit.cjs" },
+    "./cron": { "types": "./dist/cron.d.ts", "import": "./dist/cron.js", "require": "./dist/cron.cjs" },
+    "./iap": { "types": "./dist/iap.d.ts", "import": "./dist/iap.js", "require": "./dist/iap.cjs" },
+    "./moderation": { "types": "./dist/moderation.d.ts", "import": "./dist/moderation.js", "require": "./dist/moderation.cjs" },
+    "./storage": { "types": "./dist/storage.d.ts", "import": "./dist/storage.js", "require": "./dist/storage.cjs" },
+    "./hosts": { "types": "./dist/hosts.d.ts", "import": "./dist/hosts.js", "require": "./dist/hosts.cjs" },
+    "./auth": { "types": "./dist/auth.d.ts", "import": "./dist/auth.js", "require": "./dist/auth.cjs" },
+    "./demo": { "types": "./dist/demo.d.ts", "import": "./dist/demo.js", "require": "./dist/demo.cjs" },
+    "./checkout": { "types": "./dist/checkout.d.ts", "import": "./dist/checkout.js", "require": "./dist/checkout.cjs" },
+    "./privacy": { "types": "./dist/privacy.d.ts", "import": "./dist/privacy.js", "require": "./dist/privacy.cjs" },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "next": ">=14",
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "next": { "optional": true },
+    "react": { "optional": true }
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19.2.17",
+    "next": "^16.2.7",
+    "react": "^19.2.7",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.11"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": ["shift", "platform", "store-shell", "app-review", "storekit", "rate-limit"]
+}
