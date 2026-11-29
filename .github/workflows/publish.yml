@@ -1,0 +1,74 @@
+# Publish the shift-core packages to npm with npm Trusted Publishing (GitHub OIDC).
+# No npm token is stored anywhere: npm verifies that this workflow, in this repo, asked.
+#
+# DISABLED until Tyler configures npm. Every job is gated on the repository variable
+# NPM_TRUSTED_PUBLISHING == "true" (Settings → Secrets and variables → Actions →
+# Variables). Until then a tag push or a manual run does nothing. Setup steps:
+# PUBLISH_PLATFORM_0.1.md §4.
+#
+# How a release works once enabled:
+#   1. Bump packages/<pkg>/package.json "version", rebuild dist, merge to master.
+#   2. Push a tag:  git tag publish-2026-12-01 && git push origin publish-2026-12-01
+#      (or run "Publish packages" by hand from the Actions tab).
+#   3. Each package whose version is not on the registry yet is published, with provenance.
+#      Versions already live are skipped, so re-running is safe.
+name: Publish packages
+
+on:
+  push:
+    tags: ["publish-*"]
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: "Space-separated package folders (default: core ui platform conformance)"
+        required: false
+        default: "core ui platform conformance"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: ${{ vars.NPM_TRUSTED_PUBLISHING == 'true' }}
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write # OIDC token for npm Trusted Publishing (and provenance)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm >= 11.5.1.
+      - run: npm install -g npm@11.6.2
+      - run: npm ci
+      - name: Gates (type-check, tests, build)
+        run: |
+          npm run type-check --workspaces --if-present
+          npm test --workspaces --if-present
+          npm run build --workspaces --if-present
+      - name: Committed dist matches the source
+        # What is in git is what ships (no prepublishOnly). Warn, don't fail: source maps
+        # and line endings can differ by platform; the type-check + tests above are the gate.
+        run: git diff --stat -- 'packages/*/dist' || true
+      - name: Publish each package whose version is not live yet
+        env:
+          PACKAGES: ${{ github.event.inputs.packages || 'core ui platform conformance' }}
+        run: |
+          set -euo pipefail
+          for p in $PACKAGES; do
+            dir="packages/$p"
+            name=$(node -p "require('./$dir/package.json').name")
+            version=$(node -p "require('./$dir/package.json').version")
+            live=$(npm view "$name" version 2>/dev/null || echo none)
+            if [ "$live" = "$version" ]; then
+              echo "$name@$version is already live - skipping"
+              continue
+            fi
+            echo "Publishing $name@$version (registry has $live)"
+            (cd "$dir" && npm publish --access public --provenance)
+          done
