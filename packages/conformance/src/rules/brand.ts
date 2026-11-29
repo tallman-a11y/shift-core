@@ -27,6 +27,8 @@ function scanWill(ctx: Ctx, files: string[], rule: string): Finding[] {
   for (const file of files) {
     for (const s of ctx.strings(file)) {
       if (!willNameIn(s.text)) continue;
+      // The TTS voice id is internal (ElevenLabs voice "Will"), never shown or spoken as a name.
+      if (/^(?:prop|attr):(?:voice|voiceId|voice_id|voiceName|ttsVoice|tts|speaker_voice)$/.test(s.context ?? s.kind)) continue;
       out.push({
         rule,
         file,

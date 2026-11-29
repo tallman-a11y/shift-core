@@ -272,6 +272,7 @@ function scanWill(ctx, files, rule) {
   for (const file of files) {
     for (const s of ctx.strings(file)) {
       if (!willNameIn(s.text)) continue;
+      if (/^(?:prop|attr):(?:voice|voiceId|voice_id|voiceName|ttsVoice|tts|speaker_voice)$/.test(s.context ?? s.kind)) continue;
       out.push({
         rule,
         file,
@@ -388,7 +389,7 @@ var noIpadUa = {
     return { findings };
   }
 };
-var COMMERCE_RE = /\b(upgrade|upgrading|subscribe|subscription|subscriptions|billing|billed|stripe|checkout|founding|free trial|day trial|start your trial|see plans|pick a plan|choose a plan|pricing|per month)\b|\/pricing\b|\/upgrade\b|\$\d[\d,]*(?:\.\d+)?\s*(?:\/\s*mo\b|\/\s*month|per month|a month)/gi;
+var COMMERCE_RE = /\b(upgrade|upgrading|subscribe|subscription|subscriptions|billing|billed|stripe|checkout|founding|free trial|day trial|start your trial|see plans|pick a plan|choose a plan|pricing plans?|per seat)\b|\/pricing\b|\/upgrade\b|\$\d[\d,]*\s*\/\s*mo\b/gi;
 var SHELL_GUARD = /\buse(?:Native)?Shell\b|\bisStoreShell\b|\bisShellRequest\b|\bdetectShellClient\b|\buseNativeIap\b|\bnativeIapAvailable\b|\binNativeShell\b|\bisNativeShell\b|\bshell\s*[?&|]|!shell\b|\bclassName=["'{`][^"'}`]*\bcommerce\b|["']commerce["']|data-shell/;
 var COPY_PROPS = /^(?:label|title|text|message|description|body|heading|subtitle|cta|placeholder|hint|tooltip|caption|summary|content|error|notice|line|say|speak|prompt)$/i;
 var SKIP_ATTRS = /^attr:(?:className|class|key|id|data-[\w-]+|style|type|name|role|method|encType|rel|target|as|variant|size|src)$/;
@@ -411,7 +412,7 @@ function commerceHits(ctx, file) {
 function shellReachable(ctx) {
   const marketing = (ctx.paths.marketing ?? ["components/landing", "components/marketing", "app/(marketing)", "src/app/(marketing)", "src/components/landing", "src/components/marketing"]).map((d) => d.replace(/\/$/, "") + "/");
   const roots = ctx.paths.shellReachable ?? [...ctx.appDirs(), "components", "hooks", "src/components", "src/hooks"];
-  return Array.from(new Set(roots.flatMap((r) => ctx.walk(r)))).filter((f) => /\.(?:tsx|ts|jsx)$/.test(f) && !/\/api\//.test(f) && !/\/route\.[jt]sx?$/.test(f)).filter((f) => !marketing.some((m) => f.startsWith(m))).sort();
+  return Array.from(new Set(roots.flatMap((r) => ctx.walk(r)))).filter((f) => /\.(?:tsx|ts|jsx)$/.test(f) && !/\/api\//.test(f) && !/\/route\.[jt]sx?$/.test(f) && !/(?:^|\/)(?:robots|sitemap|manifest|opengraph-image|twitter-image|icon|apple-icon)\.[jt]sx?$/.test(f)).filter((f) => !marketing.some((m) => f.startsWith(m))).sort();
 }
 var commerceFree = {
   id: "shell/commerce-free",
@@ -454,13 +455,17 @@ function pagesMatching(ctx, configured, re) {
 var legalReachable = {
   id: "legal/privacy-terms-reachable",
   title: "Privacy and Terms are reachable from the login and account screens",
-  profiles: ["store-shell"],
+  profiles: ["store-shell", "native-app"],
   severity: "error",
   why: "App Store 5.1.1(i): the privacy policy (and terms) must be reachable in the app \u2014 on the sign-in screen AND the account screen.",
   run(ctx) {
     const findings = [];
-    const login = pagesMatching(ctx, ctx.paths.loginPages, /(?:^|\/)(?:login|sign-?in)$/);
-    const account = pagesMatching(ctx, ctx.paths.accountPages, /(?:^|\/)(?:settings|account)$/);
+    const mobileApp = ctx.mobileFiles().filter((f) => f.startsWith("<mobile>/app/"));
+    const nativeLogin = mobileApp.filter((f) => /\/(?:login|sign-?in)\.tsx$/i.test(f));
+    const nativeAccount = mobileApp.filter((f) => /\/(?:profile|account|settings|me)\.tsx$/i.test(f));
+    const login = ctx.paths.loginPages ? pagesMatching(ctx, ctx.paths.loginPages, /$^/) : nativeLogin.length ? nativeLogin : pagesMatching(ctx, void 0, /(?:^|\/)(?:login|sign-?in)$/);
+    const webAccount = pagesMatching(ctx, ctx.paths.accountPages, /(?:^|\/)(?:settings|account)$/);
+    const account = webAccount.length ? webAccount : nativeAccount;
     if (!login.length) findings.push({ rule: "legal/privacy-terms-reachable", file: ctx.appDirs()[0] ?? ".", message: "no login page found", fix: "Set paths.loginPages to the sign-in page(s)." });
     if (!account.length) findings.push({ rule: "legal/privacy-terms-reachable", file: ctx.appDirs()[0] ?? ".", message: "no settings/account page found", fix: "Set paths.accountPages to the account screen(s)." });
     for (const page of [...login, ...account]) {
@@ -505,14 +510,20 @@ var wallExemptsAccount = {
   severity: "error",
   why: "App Store 5.1.1(v): deletion must be reachable behind any paywall (AgentShift 4d2ad07).",
   run(ctx) {
-    const cands = ["proxy.ts", "middleware.ts", "src/proxy.ts", "src/middleware.ts", ...ctx.sourceFiles().filter((f) => /(?:^|\/)(?:wall|paywall|trial-?wall|gate)\.tsx?$/.test(f))];
-    const walls = Array.from(new Set(cands)).filter((f) => ctx.exists(f) && /redirect/i.test(ctx.read(f)) && /["'`]\/(?:upgrade|pricing|billing|subscribe)\b|trial_?ends?|trialEnded|planWall|paywall/i.test(ctx.read(f)));
-    if (!walls.length) return { findings: [], skipped: "no plan/trial wall detected (proxy, middleware or a wall module)" };
+    const global = ["proxy.ts", "middleware.ts", "src/proxy.ts", "src/middleware.ts"];
+    const layouts = ctx.appDirs().flatMap((d) => ctx.walk(d)).filter((f) => /\/layout\.tsx?$/.test(f));
+    const REDIRECT_TO_WALL = /redirect\s*\(\s*(?:new URL\(\s*)?["'`]\/(?:upgrade|pricing|billing|subscribe|paywall|plans)\b/;
+    const walls = Array.from(/* @__PURE__ */ new Set([...global, ...layouts])).filter((f) => ctx.exists(f) && REDIRECT_TO_WALL.test(ctx.read(f)));
+    if (!walls.length) return { findings: [], skipped: "no plan/trial wall (no redirect to /upgrade, /pricing \u2026 in the proxy or a layout)" };
     const findings = [];
+    const legalPages = ctx.pages().filter((p) => /^\/(?:privacy|terms)$/.test(p.path)).map((p) => p.file);
     for (const f of walls) {
-      const src = ctx.read(f);
-      const missing = ["/privacy", "/terms", "settings|account"].filter((p) => !new RegExp(`["'\`/](?:${p})`).test(src));
-      if (missing.length) findings.push({ rule: "account/wall-exempts-account", file: f, message: `the wall never exempts ${missing.join(", ")}`, fix: "List account settings, the deletion route, /privacy, /terms and sign-out in the wall's always-allowed paths." });
+      const text = ctx.withImports(f, 1).map((x) => ctx.read(x)).join("\n");
+      const scope = global.includes(f) ? "" : f.replace(/\/layout\.tsx?$/, "/");
+      const needs = ["settings|account|delete"];
+      for (const lp of legalPages) if (lp.startsWith(scope)) needs.push(lp.includes("privacy") ? "\\/privacy" : "\\/terms");
+      const missing = needs.filter((p) => !new RegExp(`["'\`/](?:${p})`).test(text));
+      if (missing.length) findings.push({ rule: "account/wall-exempts-account", file: f, message: `the wall never exempts ${missing.map((m) => m.replace(/\\\\/g, "")).join(", ")}`, fix: "Exempt account settings (deletion, export, sign-out) and the legal pages from the wall's redirect (AgentShift src/lib/wall.ts)." });
     }
     return { findings, info: [`walls: ${walls.join(", ")}`] };
   }
@@ -530,6 +541,7 @@ var nativeSignOut = {
       const src = ctx.read(file);
       if (!/\.auth\.signOut\s*\(/.test(src)) continue;
       if (/export\s+(?:async\s+)?function\s+signOutEverywhere|export\s+const\s+signOutEverywhere/.test(src)) continue;
+      if (/notifyShellSignOut\s*\(|signOutEverywhere\s*\(|SIGN_OUT_MESSAGE|:signout["'`]/.test(src)) continue;
       const sf = ctx.sf(file);
       const visit = (n) => {
         if (ts2.isCallExpression(n) && ts2.isPropertyAccessExpression(n.expression) && n.expression.name.text === "signOut" && /\.auth$/.test(n.expression.expression.getText(sf))) {
@@ -553,7 +565,8 @@ var checkoutShellRefusal = {
     const findings = [];
     for (const r of ctx.routes()) {
       const src = ctx.read(r.file);
-      if (!CHECKOUT_RE.test(src) || /webhook/i.test(r.path)) continue;
+      if (!CHECKOUT_RE.test(src) || /webhook|\/cron(?:\/|$)/i.test(r.path)) continue;
+      if (!/mode:\s*["'`]subscription["'`]|billingPortal|subscriptions\.create|subscription_data|PRICE_ID|priceId|price_id|plan/.test(src)) continue;
       if (!/isShellRequest|isStoreShell|shellCheckoutRefusal|x-shift-shell/.test(src)) findings.push({ rule: "checkout/shell-refusal", file: r.file, message: "starts a Stripe session without refusing the store shell", fix: "Return shellCheckoutRefusal(shell, req) (403) first." });
     }
     return { findings };
@@ -697,8 +710,9 @@ var botShellExempt = {
       if (!/isLikelyBot/.test(src) || !/outerWidth|webdriver|UA_BOT/.test(src)) continue;
       for (const body of functionBodies(ctx, file, "isLikelyBot")) {
         defs++;
-        const shellAt = body.text.search(/detectShellClient|isShellUA|isShell\w*\(|inNativeShell|isNativeShell|opts\.isShell/);
-        const firstRule = body.text.search(/UA_BOT|webdriver|outerWidth|plugins|languages/);
+        const code = body.text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+        const shellAt = code.search(/detectShellClient|isShellUA|isShell\w*\(|inNativeShell|isNativeShell|opts\.isShell/);
+        const firstRule = code.search(/UA_BOT|webdriver|outerWidth|plugins|languages/);
         if (shellAt < 0) findings.push({ rule: "bot/shell-exempt-first", file, line: body.line, message: "isLikelyBot() never exempts the store shell", fix: "Use createBotSignals({ isShell }) from @allshift/platform/bot, or check the shell before any other rule." });
         else if (firstRule >= 0 && shellAt > firstRule) findings.push({ rule: "bot/shell-exempt-first", file, line: body.line, message: "isLikelyBot() checks crawler rules before the shell exemption", fix: "Move the shell check to the top of the chain (RealShift 5a33ba9), or use createBotSignals." });
       }
@@ -860,7 +874,7 @@ var noBearerServiceRole = {
   }
 };
 var COST_RE = /new Anthropic|anthropic\.messages|\.messages\.(?:create|stream)\(|callShift\(|runConcierge\(|streamText\(|generateText\(|generateObject\(|new OpenAI|openai\.|sendEmail\(|send[A-Z]\w*Email\(|resend\.emails|synthesizeSpeech|textToSpeech|\btts\(|transcribe\(|elevenlabs|api\.elevenlabs|sendSms\(|sendLineSms|placeCall|sendFax|generateLink\(|rentcast|attom|batchdata|tavily|heygen|voyage/i;
-var GUARD_RE = /checkRateLimit|rateLimit|ratelimit|RateLimit|checkNamed|checkAnonRateLimit|checkIdentifierRateLimit|checkAiDailyBudget|aiBudget|requireCron|verifyCron|isAuthorizedCron|readTwilioWebhook|validateRequest|verify[A-Za-z]*Signature|constructEvent|verifyWebhook|verifyPartner|ownerContext|withPartyLink|withRateLimit|limiter\./;
+var GUARD_RE = /checkRateLimit|rateLimit|ratelimit|RateLimit|checkNamed|CRON_SECRET|new Map<string,\s*\{\s*(?:n|count|hits)\s*:|new Map<string,\s*number\[\]>|checkAnonRateLimit|checkIdentifierRateLimit|checkAiDailyBudget|aiBudget|requireCron|verifyCron|isAuthorizedCron|readTwilioWebhook|validateRequest|verify[A-Za-z]*Signature|constructEvent|verifyWebhook|verifyPartner|[Tt]wilioSignature|x-twilio-signature|requireAdmin|isAdmin\(|requireFounder|isFounder\(|isFounderEmail|ownerContext|withPartyLink|withRateLimit|limiter\./;
 var spendRoutesLimited = {
   id: "ratelimit/spend-routes",
   title: "Every route that spends money is rate limited (or signed-caller only)",

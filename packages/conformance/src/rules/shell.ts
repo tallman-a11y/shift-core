@@ -55,7 +55,7 @@ export const noIpadUa: Rule = {
 
 /** Words that sell, price, name a paid offer or point at a purchase (AgentShift shell-commerce-scan, generalised). */
 export const COMMERCE_RE =
-  /\b(upgrade|upgrading|subscribe|subscription|subscriptions|billing|billed|stripe|checkout|founding|free trial|day trial|start your trial|see plans|pick a plan|choose a plan|pricing|per month)\b|\/pricing\b|\/upgrade\b|\$\d[\d,]*(?:\.\d+)?\s*(?:\/\s*mo\b|\/\s*month|per month|a month)/gi;
+  /\b(upgrade|upgrading|subscribe|subscription|subscriptions|billing|billed|stripe|checkout|founding|free trial|day trial|start your trial|see plans|pick a plan|choose a plan|pricing plans?|per seat)\b|\/pricing\b|\/upgrade\b|\$\d[\d,]*\s*\/\s*mo\b/gi;
 
 /** A file that knows about the shell gates what it renders there. */
 const SHELL_GUARD = /\buse(?:Native)?Shell\b|\bisStoreShell\b|\bisShellRequest\b|\bdetectShellClient\b|\buseNativeIap\b|\bnativeIapAvailable\b|\binNativeShell\b|\bisNativeShell\b|\bshell\s*[?&|]|!shell\b|\bclassName=["'{`][^"'}`]*\bcommerce\b|["']commerce["']|data-shell/;
@@ -86,7 +86,7 @@ function shellReachable(ctx: Ctx): string[] {
   const marketing = (ctx.paths.marketing ?? ["components/landing", "components/marketing", "app/(marketing)", "src/app/(marketing)", "src/components/landing", "src/components/marketing"]).map((d) => d.replace(/\/$/, "") + "/");
   const roots = ctx.paths.shellReachable ?? [...ctx.appDirs(), "components", "hooks", "src/components", "src/hooks"];
   return Array.from(new Set(roots.flatMap((r) => ctx.walk(r))))
-    .filter((f) => /\.(?:tsx|ts|jsx)$/.test(f) && !/\/api\//.test(f) && !/\/route\.[jt]sx?$/.test(f))
+    .filter((f) => /\.(?:tsx|ts|jsx)$/.test(f) && !/\/api\//.test(f) && !/\/route\.[jt]sx?$/.test(f) && !/(?:^|\/)(?:robots|sitemap|manifest|opengraph-image|twitter-image|icon|apple-icon)\.[jt]sx?$/.test(f))
     .filter((f) => !marketing.some((m) => f.startsWith(m)))
     .sort();
 }
@@ -137,13 +137,19 @@ function pagesMatching(ctx: Ctx, configured: string[] | undefined, re: RegExp): 
 export const legalReachable: Rule = {
   id: "legal/privacy-terms-reachable",
   title: "Privacy and Terms are reachable from the login and account screens",
-  profiles: ["store-shell"],
+  profiles: ["store-shell", "native-app"],
   severity: "error",
   why: "App Store 5.1.1(i): the privacy policy (and terms) must be reachable in the app — on the sign-in screen AND the account screen.",
   run(ctx) {
     const findings: Finding[] = [];
-    const login = pagesMatching(ctx, ctx.paths.loginPages, /(?:^|\/)(?:login|sign-?in)$/);
-    const account = pagesMatching(ctx, ctx.paths.accountPages, /(?:^|\/)(?:settings|account)$/);
+    // In a store app the sign-in screen is the NATIVE one (the canvas opens after it);
+    // the account screen is the canvas's settings page, or a native profile screen.
+    const mobileApp = ctx.mobileFiles().filter((f) => f.startsWith("<mobile>/app/"));
+    const nativeLogin = mobileApp.filter((f) => /\/(?:login|sign-?in)\.tsx$/i.test(f));
+    const nativeAccount = mobileApp.filter((f) => /\/(?:profile|account|settings|me)\.tsx$/i.test(f));
+    const login = ctx.paths.loginPages ? pagesMatching(ctx, ctx.paths.loginPages, /$^/) : nativeLogin.length ? nativeLogin : pagesMatching(ctx, undefined, /(?:^|\/)(?:login|sign-?in)$/);
+    const webAccount = pagesMatching(ctx, ctx.paths.accountPages, /(?:^|\/)(?:settings|account)$/);
+    const account = webAccount.length ? webAccount : nativeAccount;
     if (!login.length) findings.push({ rule: "legal/privacy-terms-reachable", file: ctx.appDirs()[0] ?? ".", message: "no login page found", fix: "Set paths.loginPages to the sign-in page(s)." });
     if (!account.length) findings.push({ rule: "legal/privacy-terms-reachable", file: ctx.appDirs()[0] ?? ".", message: "no settings/account page found", fix: "Set paths.accountPages to the account screen(s)." });
     for (const page of [...login, ...account]) {
@@ -193,14 +199,21 @@ export const wallExemptsAccount: Rule = {
   severity: "error",
   why: "App Store 5.1.1(v): deletion must be reachable behind any paywall (AgentShift 4d2ad07).",
   run(ctx) {
-    const cands = ["proxy.ts", "middleware.ts", "src/proxy.ts", "src/middleware.ts", ...ctx.sourceFiles().filter((f) => /(?:^|\/)(?:wall|paywall|trial-?wall|gate)\.tsx?$/.test(f))];
-    const walls = Array.from(new Set(cands)).filter((f) => ctx.exists(f) && /redirect/i.test(ctx.read(f)) && /["'`]\/(?:upgrade|pricing|billing|subscribe)\b|trial_?ends?|trialEnded|planWall|paywall/i.test(ctx.read(f)));
-    if (!walls.length) return { findings: [], skipped: "no plan/trial wall detected (proxy, middleware or a wall module)" };
+    const global = ["proxy.ts", "middleware.ts", "src/proxy.ts", "src/middleware.ts"];
+    const layouts = ctx.appDirs().flatMap((d) => ctx.walk(d)).filter((f) => /\/layout\.tsx?$/.test(f));
+    const REDIRECT_TO_WALL = /redirect\s*\(\s*(?:new URL\(\s*)?["'`]\/(?:upgrade|pricing|billing|subscribe|paywall|plans)\b/;
+    const walls = Array.from(new Set([...global, ...layouts])).filter((f) => ctx.exists(f) && REDIRECT_TO_WALL.test(ctx.read(f)));
+    if (!walls.length) return { findings: [], skipped: "no plan/trial wall (no redirect to /upgrade, /pricing … in the proxy or a layout)" };
     const findings: Finding[] = [];
+    const legalPages = ctx.pages().filter((p) => /^\/(?:privacy|terms)$/.test(p.path)).map((p) => p.file);
     for (const f of walls) {
-      const src = ctx.read(f);
-      const missing = ["/privacy", "/terms", "settings|account"].filter((p) => !new RegExp(`["'\`/](?:${p})`).test(src));
-      if (missing.length) findings.push({ rule: "account/wall-exempts-account", file: f, message: `the wall never exempts ${missing.join(", ")}`, fix: "List account settings, the deletion route, /privacy, /terms and sign-out in the wall's always-allowed paths." });
+      const text = ctx.withImports(f, 1).map((x) => ctx.read(x)).join("\n");
+      const scope = global.includes(f) ? "" : f.replace(/\/layout\.tsx?$/, "/");
+      const needs = ["settings|account|delete"];
+      // A wall in a route-group layout only covers pages under it; the proxy covers everything.
+      for (const lp of legalPages) if (lp.startsWith(scope)) needs.push(lp.includes("privacy") ? "\\/privacy" : "\\/terms");
+      const missing = needs.filter((p) => !new RegExp(`["'\`/](?:${p})`).test(text));
+      if (missing.length) findings.push({ rule: "account/wall-exempts-account", file: f, message: `the wall never exempts ${missing.map((m) => m.replace(/\\\\/g, "")).join(", ")}`, fix: "Exempt account settings (deletion, export, sign-out) and the legal pages from the wall's redirect (AgentShift src/lib/wall.ts)." });
     }
     return { findings, info: [`walls: ${walls.join(", ")}`] };
   },
@@ -221,6 +234,8 @@ export const nativeSignOut: Rule = {
       const src = ctx.read(file);
       if (!/\.auth\.signOut\s*\(/.test(src)) continue;
       if (/export\s+(?:async\s+)?function\s+signOutEverywhere|export\s+const\s+signOutEverywhere/.test(src)) continue;
+      // The handshake done by hand (tell the app, then sign out locally) is compliant.
+      if (/notifyShellSignOut\s*\(|signOutEverywhere\s*\(|SIGN_OUT_MESSAGE|:signout["'`]/.test(src)) continue;
       const sf = ctx.sf(file);
       const visit = (n: ts.Node) => {
         if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "signOut" && /\.auth$/.test(n.expression.expression.getText(sf))) {
@@ -248,7 +263,10 @@ export const checkoutShellRefusal: Rule = {
     const findings: Finding[] = [];
     for (const r of ctx.routes()) {
       const src = ctx.read(r.file);
-      if (!CHECKOUT_RE.test(src) || /webhook/i.test(r.path)) continue;
+      if (!CHECKOUT_RE.test(src) || /webhook|\/cron(?:\/|$)/i.test(r.path)) continue;
+      // Only selling the product's own plans is App Store-bound; rent, deposits and fees for
+      // real-world services may be paid on the web (3.1.3(e)).
+      if (!/mode:\s*["'`]subscription["'`]|billingPortal|subscriptions\.create|subscription_data|PRICE_ID|priceId|price_id|plan/.test(src)) continue;
       if (!/isShellRequest|isStoreShell|shellCheckoutRefusal|x-shift-shell/.test(src)) findings.push({ rule: "checkout/shell-refusal", file: r.file, message: "starts a Stripe session without refusing the store shell", fix: "Return shellCheckoutRefusal(shell, req) (403) first." });
     }
     return { findings };

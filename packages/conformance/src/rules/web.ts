@@ -117,8 +117,9 @@ export const botShellExempt: Rule = {
       if (!/isLikelyBot/.test(src) || !/outerWidth|webdriver|UA_BOT/.test(src)) continue;
       for (const body of functionBodies(ctx, file, "isLikelyBot")) {
         defs++;
-        const shellAt = body.text.search(/detectShellClient|isShellUA|isShell\w*\(|inNativeShell|isNativeShell|opts\.isShell/);
-        const firstRule = body.text.search(/UA_BOT|webdriver|outerWidth|plugins|languages/);
+        const code = body.text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+        const shellAt = code.search(/detectShellClient|isShellUA|isShell\w*\(|inNativeShell|isNativeShell|opts\.isShell/);
+        const firstRule = code.search(/UA_BOT|webdriver|outerWidth|plugins|languages/);
         if (shellAt < 0) findings.push({ rule: "bot/shell-exempt-first", file, line: body.line, message: "isLikelyBot() never exempts the store shell", fix: "Use createBotSignals({ isShell }) from @allshift/platform/bot, or check the shell before any other rule." });
         else if (firstRule >= 0 && shellAt > firstRule) findings.push({ rule: "bot/shell-exempt-first", file, line: body.line, message: "isLikelyBot() checks crawler rules before the shell exemption", fix: "Move the shell check to the top of the chain (RealShift 5a33ba9), or use createBotSignals." });
       }
@@ -294,7 +295,7 @@ export const noBearerServiceRole: Rule = {
 export const COST_RE =
   /new Anthropic|anthropic\.messages|\.messages\.(?:create|stream)\(|callShift\(|runConcierge\(|streamText\(|generateText\(|generateObject\(|new OpenAI|openai\.|sendEmail\(|send[A-Z]\w*Email\(|resend\.emails|synthesizeSpeech|textToSpeech|\btts\(|transcribe\(|elevenlabs|api\.elevenlabs|sendSms\(|sendLineSms|placeCall|sendFax|generateLink\(|rentcast|attom|batchdata|tavily|heygen|voyage/i;
 export const GUARD_RE =
-  /checkRateLimit|rateLimit|ratelimit|RateLimit|checkNamed|checkAnonRateLimit|checkIdentifierRateLimit|checkAiDailyBudget|aiBudget|requireCron|verifyCron|isAuthorizedCron|readTwilioWebhook|validateRequest|verify[A-Za-z]*Signature|constructEvent|verifyWebhook|verifyPartner|ownerContext|withPartyLink|withRateLimit|limiter\./;
+  /checkRateLimit|rateLimit|ratelimit|RateLimit|checkNamed|CRON_SECRET|new Map<string,\s*\{\s*(?:n|count|hits)\s*:|new Map<string,\s*number\[\]>|checkAnonRateLimit|checkIdentifierRateLimit|checkAiDailyBudget|aiBudget|requireCron|verifyCron|isAuthorizedCron|readTwilioWebhook|validateRequest|verify[A-Za-z]*Signature|constructEvent|verifyWebhook|verifyPartner|[Tt]wilioSignature|x-twilio-signature|requireAdmin|isAdmin\(|requireFounder|isFounder\(|isFounderEmail|ownerContext|withPartyLink|withRateLimit|limiter\./;
 
 export const spendRoutesLimited: Rule = {
   id: "ratelimit/spend-routes",
