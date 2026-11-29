@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { LayoutGrid, X, Search, Sparkles } from "lucide-react";
@@ -44,6 +45,14 @@ export interface CanvasLauncherProps {
  * CanvasTransition brings that view to the canvas, assembling it live. The
  * launcher is how you "see all the background pages" without ever leaving the
  * one stage.
+ *
+ * The overlay portals to <body>. The trigger usually sits in a glass app bar,
+ * and in WebKit a `backdrop-filter` (or transform/filter) ancestor becomes the
+ * containing block for `position: fixed` descendants — the "full-screen" grid
+ * measured 59px tall inside a 60px bar on iPad, iPhone and iOS Safari
+ * (AgentShift play-through 2026-11-26, C4). While open it locks the page
+ * scroll, keeps clear of the notch/home indicator, and its search field is
+ * 16px so iOS never zooms the page on focus.
  */
 export function CanvasLauncher({
   groups,
@@ -58,6 +67,18 @@ export function CanvasLauncher({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // Portal target exists only on the client (SSR renders the trigger alone).
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => { setPortalTarget(document.body); }, []);
+
+  // Modal scroll lock: the page behind the overlay must not scroll under a finger.
+  useEffect(() => {
+    if (!open) return;
+    const html = document.documentElement;
+    const prev = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => { html.style.overflow = prev; };
+  }, [open]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -106,13 +127,15 @@ export function CanvasLauncher({
         onClick={() => setOpen(true)}
         aria-label="Open menu"
         title={`Everything (⌘${hotkey.toUpperCase()})`}
-        style={{ borderColor: "color-mix(in srgb, var(--shift-accent) 20%, transparent)", color: "var(--shift-accent)" }}
-        className="ash-surface flex items-center gap-2 px-2.5 py-1.5 rounded-xl border transition-all hover:brightness-110"
+        // 44px: the trigger is a finger target on iPad and iPhone too.
+        style={{ borderColor: "color-mix(in srgb, var(--shift-accent) 20%, transparent)", color: "var(--shift-accent)", minHeight: 44, minWidth: 44 }}
+        className="ash-surface flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl border transition-all hover:brightness-110"
       >
         <LayoutGrid size={15} />
         <span className="hidden lg:inline text-xs font-bold">{buttonLabel}</span>
       </button>
 
+      {portalTarget && createPortal(
       <AnimatePresence>
         {open && (
           <motion.div
@@ -121,11 +144,15 @@ export function CanvasLauncher({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             className="fixed inset-0 z-[8000] flex flex-col"
-            style={{ background: "rgba(2,4,10,0.86)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" }}
+            style={{
+              background: "rgba(2,4,10,0.86)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
+              paddingLeft: "env(safe-area-inset-left, 0px)", paddingRight: "env(safe-area-inset-right, 0px)",
+              overscrollBehavior: "contain",
+            }}
             onClick={() => setOpen(false)}
           >
             {/* Header */}
-            <div className="shrink-0 px-6 pt-6 pb-4" onClick={(e) => e.stopPropagation()}>
+            <div className="shrink-0 px-6 pb-4" style={{ paddingTop: "calc(1.5rem + env(safe-area-inset-top, 0px))" }} onClick={(e) => e.stopPropagation()}>
               <div className="max-w-6xl mx-auto">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
@@ -140,7 +167,7 @@ export function CanvasLauncher({
                       <div className="text-[11px] text-white/40 mt-1">{subtitle}</div>
                     </div>
                   </div>
-                  <button type="button" onClick={() => setOpen(false)} className="w-8 h-8 rounded-xl flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.08] transition-all">
+                  <button type="button" onClick={() => setOpen(false)} aria-label="Close" style={{ width: 44, height: 44, marginRight: -6 }} className="shrink-0 rounded-xl flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.08] transition-all">
                     <X size={16} />
                   </button>
                 </div>
@@ -152,7 +179,8 @@ export function CanvasLauncher({
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search resources…"
-                    className="flex-1 bg-transparent text-sm text-white placeholder:text-white/25 outline-none"
+                    style={{ fontSize: 16 }}
+                    className="flex-1 min-w-0 bg-transparent text-white placeholder:text-white/25 outline-none"
                   />
                   <kbd className="text-[10px] text-white/25 border border-white/10 rounded px-1.5 py-0.5">esc</kbd>
                 </div>
@@ -160,7 +188,7 @@ export function CanvasLauncher({
             </div>
 
             {/* Grid */}
-            <div className="flex-1 overflow-y-auto px-6 pb-10" onClick={(e) => e.stopPropagation()}>
+            <div className="flex-1 overflow-y-auto px-6" style={{ paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom, 0px))", overscrollBehavior: "contain" }} onClick={(e) => e.stopPropagation()}>
               <div className="max-w-6xl mx-auto flex flex-col gap-7">
                 {filtered.map((group) => {
                   const rgb = ACCENT_RGB[group.accent];
@@ -213,7 +241,9 @@ export function CanvasLauncher({
             </div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      portalTarget,
+      )}
     </>
   );
 }

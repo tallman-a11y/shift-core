@@ -249,6 +249,14 @@ interface CanvasLauncherProps {
  * CanvasTransition brings that view to the canvas, assembling it live. The
  * launcher is how you "see all the background pages" without ever leaving the
  * one stage.
+ *
+ * The overlay portals to <body>. The trigger usually sits in a glass app bar,
+ * and in WebKit a `backdrop-filter` (or transform/filter) ancestor becomes the
+ * containing block for `position: fixed` descendants — the "full-screen" grid
+ * measured 59px tall inside a 60px bar on iPad, iPhone and iOS Safari
+ * (AgentShift play-through 2026-11-26, C4). While open it locks the page
+ * scroll, keeps clear of the notch/home indicator, and its search field is
+ * 16px so iOS never zooms the page on focus.
  */
 declare function CanvasLauncher({ groups, title, subtitle, buttonLabel, hotkey, openEvent, onNavigate, }: CanvasLauncherProps): react.JSX.Element;
 

@@ -302,7 +302,7 @@ function computeSnap(blocks: CanvasBlock[], id: string, layout: SnapLayout, boar
 //   5 → two + two + one full-width;  6 → 2×2×2;  and so on.
 // This is the layout until the user moves or resizes a window, after which their
 // own arrangement is kept. The board scrolls if rows exceed the viewport.
-function tileItems<T extends CanvasBlock>(items: T[], boardW: number, boardH: number, mode: CanvasMode = "wide"): T[] {
+export function tileItems<T extends CanvasBlock>(items: T[], boardW: number, boardH: number, mode: CanvasMode = "wide"): T[] {
   const n = items.length;
   if (n === 0) return items;
   // Phone: the Duo stack (focus order) — see duo.ts.
@@ -327,24 +327,63 @@ function tileItems<T extends CanvasBlock>(items: T[], boardW: number, boardH: nu
   });
 }
 
+// A height-only board change smaller than this (the iOS toolbar collapsing,
+// the keyboard) is not a new board: the default layout doesn't re-tile for it.
+export const FIT_H_TOL = 80;
+
 /**
- * Fit a layout to the CURRENT board. A layout saved on a much wider screen
- * (ultrawide desktop → iPad) would clamp into an overlapping pile, so past a
- * 1.5× overflow it re-tiles cleanly instead; modest overflow (a desktop window
- * shrink) keeps the arrangement and just clamps each window on-board.
- * Returns the SAME array reference when nothing needed to change.
+ * Fit a layout to the CURRENT board (wide mode). Returns the SAME array
+ * reference when nothing needed to change.
+ *
+ * - The DEFAULT layout (no window user-placed) belongs to the board: it
+ *   re-tiles for the current board, rotation included, so it always fills it.
+ * - Past a 1.5× horizontal overflow (ultrawide desktop → iPad) an arrangement
+ *   would clamp into an overlapping pile, so it re-tiles cleanly instead.
+ * - A user arrangement from a wider board (it overflows this one) is mapped
+ *   onto this board with its proportions: x/w scale to the board's width and
+ *   y/h stretch into any free height. Clamping only the width used to keep a
+ *   landscape layout's short windows on a portrait iPad and left ~40% of the
+ *   board empty (AgentShift play-through 2026-11-26, M6).
+ * - `from` is the board the layout was last fitted to, when known (an
+ *   in-session resize or rotation). An arrangement that filled that board —
+ *   it reached its right edge — is a whole-board composition and is mapped
+ *   onto the new board both ways, wider and narrower, taller and shorter.
  */
-function fitToBoard<T extends CanvasBlock>(list: T[], boardW: number, boardH: number): T[] {
+export function fitToBoard<T extends CanvasBlock>(list: T[], boardW: number, boardH: number, from?: { w: number; h: number }): T[] {
   if (list.length === 0) return list;
-  const extent = Math.max(...list.map((b) => b.x + b.w));
-  if (extent > boardW * 1.5) return tileItems(list, boardW, boardH);
+  if (!list.some((b) => b.placed)) {
+    const tiled = tileItems(list, boardW, boardH);
+    const same = list.every((b, i) => {
+      const t = tiled[i];
+      return t.x === b.x && t.w === b.w && Math.abs(t.y - b.y) <= FIT_H_TOL && Math.abs(t.h - b.h) <= FIT_H_TOL;
+    });
+    return same ? list : tiled;
+  }
+  const right = Math.max(...list.map((b) => b.x + b.w));
+  const bottom = Math.max(...list.map((b) => b.y + b.h));
+  if (right > boardW * 1.5) return tileItems(list, boardW, boardH);
+  const availH = tallH(boardH);
+  const spannedFrom = !!from && from.w !== boardW && right >= from.w - GAP;
+  if (right <= boardW && !spannedFrom) return list;
+  const sx = boardW / right;
+  let sy: number;
+  if (spannedFrom && from) {
+    // Known origin: a layout that filled the old board's height fills this one.
+    sy = bottom >= tallH(from.h) - GAP ? availH / bottom : 1;
+  } else {
+    // Unknown origin (a restore): stretch into free height, never shrink — the
+    // board scrolls when a composition is taller than the screen.
+    sy = bottom < availH ? availH / bottom : 1;
+  }
   let changed = false;
   const next = list.map((b) => {
-    const w = Math.min(b.w, boardW);
-    const x = Math.max(0, Math.min(b.x, boardW - w));
-    if (w === b.w && x === b.x) return b;
+    const w = Math.min(boardW, Math.max(MIN_W, Math.round(b.w * sx)));
+    const x = Math.max(0, Math.min(Math.round(b.x * sx), boardW - w));
+    const y = Math.max(0, Math.round(b.y * sy));
+    const h = Math.max(MIN_H, Math.round(b.h * sy));
+    if (w === b.w && x === b.x && y === b.y && h === b.h) return b;
     changed = true;
-    return { ...b, w, x };
+    return { ...b, x, y, w, h };
   });
   return changed ? next : list;
 }
@@ -434,6 +473,7 @@ export function CanvasProvider({
   const [boardWidth, setBoardWidth] = useState(1280);
   const boardRef = useRef(1280);
   const boardHRef = useRef(820);
+  const measuredRef = useRef(false);
   // Device mode (wide / phone). SSR and the first client render agree on "wide";
   // the measure effect settles the real mode before anything is tiled.
   const [mode, setMode] = useState<CanvasMode>("wide");
@@ -456,6 +496,10 @@ export function CanvasProvider({
       // viewport is the real screen width, so take the smaller of the two.
       const vw = Math.min(window.innerWidth, window.visualViewport?.width || Infinity);
       const w = Math.max(320, vw - 40);
+      // The board the layout was last fitted to (none before the first measure:
+      // the refs only hold placeholders until then).
+      const from = measuredRef.current ? { w: boardRef.current, h: boardHRef.current } : undefined;
+      measuredRef.current = true;
       boardRef.current = w;
       boardHRef.current = Math.max(480, window.innerHeight);
       setBoardWidth(w);
@@ -477,7 +521,7 @@ export function CanvasProvider({
         } else if (modeChanged) {
           next = tileItems(capList(prev, maxFor("wide")), w, boardHRef.current);
         } else {
-          next = fitToBoard(prev, w, boardHRef.current);
+          next = fitToBoard(prev, w, boardHRef.current, from);
         }
         if (next !== prev) fitAdjustRef.current = true;
         return next;

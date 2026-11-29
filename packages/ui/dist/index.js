@@ -605,6 +605,7 @@ function CanvasTransition({
 
 // src/canvas/CanvasLauncher.tsx
 import { useEffect as useEffect5, useMemo, useState as useState5 } from "react";
+import { createPortal } from "react-dom";
 import { useRouter, usePathname as usePathname2 } from "next/navigation";
 import { motion as motion9, AnimatePresence as AnimatePresence2 } from "framer-motion";
 import { LayoutGrid, X, Search, Sparkles as Sparkles2 } from "lucide-react";
@@ -622,6 +623,19 @@ function CanvasLauncher({
   const pathname = usePathname2();
   const [open, setOpen] = useState5(false);
   const [query, setQuery] = useState5("");
+  const [portalTarget, setPortalTarget] = useState5(null);
+  useEffect5(() => {
+    setPortalTarget(document.body);
+  }, []);
+  useEffect5(() => {
+    if (!open) return;
+    const html = document.documentElement;
+    const prev = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = prev;
+    };
+  }, [open]);
   useEffect5(() => {
     function onKey(e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === hotkey) {
@@ -664,104 +678,115 @@ function CanvasLauncher({
         onClick: () => setOpen(true),
         "aria-label": "Open menu",
         title: `Everything (\u2318${hotkey.toUpperCase()})`,
-        style: { borderColor: "color-mix(in srgb, var(--shift-accent) 20%, transparent)", color: "var(--shift-accent)" },
-        className: "ash-surface flex items-center gap-2 px-2.5 py-1.5 rounded-xl border transition-all hover:brightness-110",
+        style: { borderColor: "color-mix(in srgb, var(--shift-accent) 20%, transparent)", color: "var(--shift-accent)", minHeight: 44, minWidth: 44 },
+        className: "ash-surface flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl border transition-all hover:brightness-110",
         children: [
           /* @__PURE__ */ jsx9(LayoutGrid, { size: 15 }),
           /* @__PURE__ */ jsx9("span", { className: "hidden lg:inline text-xs font-bold", children: buttonLabel })
         ]
       }
     ),
-    /* @__PURE__ */ jsx9(AnimatePresence2, { children: open && /* @__PURE__ */ jsxs6(
-      motion9.div,
-      {
-        initial: { opacity: 0 },
-        animate: { opacity: 1 },
-        exit: { opacity: 0 },
-        transition: { duration: 0.2 },
-        className: "fixed inset-0 z-[8000] flex flex-col",
-        style: { background: "rgba(2,4,10,0.86)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" },
-        onClick: () => setOpen(false),
-        children: [
-          /* @__PURE__ */ jsx9("div", { className: "shrink-0 px-6 pt-6 pb-4", onClick: (e) => e.stopPropagation(), children: /* @__PURE__ */ jsxs6("div", { className: "max-w-6xl mx-auto", children: [
-            /* @__PURE__ */ jsxs6("div", { className: "flex items-center justify-between mb-4", children: [
-              /* @__PURE__ */ jsxs6("div", { className: "flex items-center gap-2", children: [
+    portalTarget && createPortal(
+      /* @__PURE__ */ jsx9(AnimatePresence2, { children: open && /* @__PURE__ */ jsxs6(
+        motion9.div,
+        {
+          initial: { opacity: 0 },
+          animate: { opacity: 1 },
+          exit: { opacity: 0 },
+          transition: { duration: 0.2 },
+          className: "fixed inset-0 z-[8000] flex flex-col",
+          style: {
+            background: "rgba(2,4,10,0.86)",
+            backdropFilter: "blur(20px)",
+            WebkitBackdropFilter: "blur(20px)",
+            paddingLeft: "env(safe-area-inset-left, 0px)",
+            paddingRight: "env(safe-area-inset-right, 0px)",
+            overscrollBehavior: "contain"
+          },
+          onClick: () => setOpen(false),
+          children: [
+            /* @__PURE__ */ jsx9("div", { className: "shrink-0 px-6 pb-4", style: { paddingTop: "calc(1.5rem + env(safe-area-inset-top, 0px))" }, onClick: (e) => e.stopPropagation(), children: /* @__PURE__ */ jsxs6("div", { className: "max-w-6xl mx-auto", children: [
+              /* @__PURE__ */ jsxs6("div", { className: "flex items-center justify-between mb-4", children: [
+                /* @__PURE__ */ jsxs6("div", { className: "flex items-center gap-2", children: [
+                  /* @__PURE__ */ jsx9(
+                    "div",
+                    {
+                      className: "w-7 h-7 rounded-full flex items-center justify-center",
+                      style: { background: "linear-gradient(135deg, var(--shift-accent), var(--shift-accent-2))", boxShadow: "0 0 14px color-mix(in srgb, var(--shift-accent) 50%, transparent)" },
+                      children: /* @__PURE__ */ jsx9(Sparkles2, { size: 13, className: "text-white" })
+                    }
+                  ),
+                  /* @__PURE__ */ jsxs6("div", { children: [
+                    /* @__PURE__ */ jsx9("div", { className: "text-sm font-black text-white leading-none", children: title }),
+                    /* @__PURE__ */ jsx9("div", { className: "text-[11px] text-white/40 mt-1", children: subtitle })
+                  ] })
+                ] }),
+                /* @__PURE__ */ jsx9("button", { type: "button", onClick: () => setOpen(false), "aria-label": "Close", style: { width: 44, height: 44, marginRight: -6 }, className: "shrink-0 rounded-xl flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.08] transition-all", children: /* @__PURE__ */ jsx9(X, { size: 16 }) })
+              ] }),
+              /* @__PURE__ */ jsxs6("div", { className: "ash-surface flex items-center gap-2.5 rounded-2xl border border-white/10 px-4 py-3", children: [
+                /* @__PURE__ */ jsx9(Search, { size: 15, className: "text-white/30" }),
                 /* @__PURE__ */ jsx9(
-                  "div",
+                  "input",
                   {
-                    className: "w-7 h-7 rounded-full flex items-center justify-center",
-                    style: { background: "linear-gradient(135deg, var(--shift-accent), var(--shift-accent-2))", boxShadow: "0 0 14px color-mix(in srgb, var(--shift-accent) 50%, transparent)" },
-                    children: /* @__PURE__ */ jsx9(Sparkles2, { size: 13, className: "text-white" })
+                    autoFocus: true,
+                    value: query,
+                    onChange: (e) => setQuery(e.target.value),
+                    placeholder: "Search resources\u2026",
+                    style: { fontSize: 16 },
+                    className: "flex-1 min-w-0 bg-transparent text-white placeholder:text-white/25 outline-none"
                   }
                 ),
-                /* @__PURE__ */ jsxs6("div", { children: [
-                  /* @__PURE__ */ jsx9("div", { className: "text-sm font-black text-white leading-none", children: title }),
-                  /* @__PURE__ */ jsx9("div", { className: "text-[11px] text-white/40 mt-1", children: subtitle })
-                ] })
-              ] }),
-              /* @__PURE__ */ jsx9("button", { type: "button", onClick: () => setOpen(false), className: "w-8 h-8 rounded-xl flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.08] transition-all", children: /* @__PURE__ */ jsx9(X, { size: 16 }) })
-            ] }),
-            /* @__PURE__ */ jsxs6("div", { className: "ash-surface flex items-center gap-2.5 rounded-2xl border border-white/10 px-4 py-3", children: [
-              /* @__PURE__ */ jsx9(Search, { size: 15, className: "text-white/30" }),
-              /* @__PURE__ */ jsx9(
-                "input",
-                {
-                  autoFocus: true,
-                  value: query,
-                  onChange: (e) => setQuery(e.target.value),
-                  placeholder: "Search resources\u2026",
-                  className: "flex-1 bg-transparent text-sm text-white placeholder:text-white/25 outline-none"
-                }
-              ),
-              /* @__PURE__ */ jsx9("kbd", { className: "text-[10px] text-white/25 border border-white/10 rounded px-1.5 py-0.5", children: "esc" })
-            ] })
-          ] }) }),
-          /* @__PURE__ */ jsx9("div", { className: "flex-1 overflow-y-auto px-6 pb-10", onClick: (e) => e.stopPropagation(), children: /* @__PURE__ */ jsxs6("div", { className: "max-w-6xl mx-auto flex flex-col gap-7", children: [
-            filtered.map((group) => {
-              const rgb = ACCENT_RGB[group.accent];
-              return /* @__PURE__ */ jsxs6("div", { children: [
-                /* @__PURE__ */ jsxs6("div", { className: "flex items-center gap-1.5 mb-3", style: { color: `rgb(${rgb})` }, children: [
-                  /* @__PURE__ */ jsx9("div", { className: "w-1.5 h-1.5 rounded-full", style: { background: `rgb(${rgb})` } }),
-                  /* @__PURE__ */ jsx9("span", { className: "text-[11px] font-black uppercase tracking-widest", children: group.label })
-                ] }),
-                /* @__PURE__ */ jsx9("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3", children: group.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = pathname === item.href;
-                  const idx = flatIndex++;
-                  return /* @__PURE__ */ jsxs6(
-                    motion9.button,
-                    {
-                      type: "button",
-                      onClick: () => go(item.href),
-                      initial: { opacity: 0, y: 14, filter: "blur(5px)" },
-                      animate: { opacity: 1, y: 0, filter: "blur(0px)" },
-                      transition: { duration: 0.28, delay: Math.min(idx * 0.018, 0.5), ease: "easeOut" },
-                      whileHover: { y: -3, scale: 1.015 },
-                      style: isActive ? { borderColor: `rgba(${rgb},0.4)` } : void 0,
-                      className: `ash-surface group relative text-left rounded-2xl border p-4 overflow-hidden transition-colors ${isActive ? "" : "border-white/[0.08] hover:border-white/[0.15]"}`,
-                      children: [
-                        /* @__PURE__ */ jsx9("div", { className: "absolute top-0 left-0 right-0 h-px opacity-60", style: { background: `rgba(${rgb},0.7)` } }),
-                        /* @__PURE__ */ jsx9("div", { className: "w-9 h-9 rounded-xl flex items-center justify-center mb-3", style: { background: `rgba(${rgb},0.12)` }, children: /* @__PURE__ */ jsx9(Icon, { size: 16, style: { color: `rgb(${rgb})` } }) }),
-                        /* @__PURE__ */ jsx9("div", { className: "text-sm font-bold text-white mb-0.5", children: item.label }),
-                        /* @__PURE__ */ jsx9("div", { className: "text-[11px] text-white/40 leading-snug", children: item.desc }),
-                        isActive && /* @__PURE__ */ jsx9("span", { className: "absolute top-3 right-3 text-[9px] font-bold", style: { color: `rgb(${rgb})` }, children: "on canvas" }),
-                        /* @__PURE__ */ jsx9("div", { className: "absolute bottom-0 right-0 w-24 h-24 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none", style: { background: `rgba(${rgb},0.18)` } })
-                      ]
-                    },
-                    item.href
-                  );
-                }) })
-              ] }, group.label);
-            }),
-            filtered.length === 0 && /* @__PURE__ */ jsxs6("div", { className: "text-center text-white/30 text-sm py-20", children: [
-              "No resources match \u201C",
-              query,
-              "\u201D"
-            ] })
-          ] }) })
-        ]
-      }
-    ) })
+                /* @__PURE__ */ jsx9("kbd", { className: "text-[10px] text-white/25 border border-white/10 rounded px-1.5 py-0.5", children: "esc" })
+              ] })
+            ] }) }),
+            /* @__PURE__ */ jsx9("div", { className: "flex-1 overflow-y-auto px-6", style: { paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom, 0px))", overscrollBehavior: "contain" }, onClick: (e) => e.stopPropagation(), children: /* @__PURE__ */ jsxs6("div", { className: "max-w-6xl mx-auto flex flex-col gap-7", children: [
+              filtered.map((group) => {
+                const rgb = ACCENT_RGB[group.accent];
+                return /* @__PURE__ */ jsxs6("div", { children: [
+                  /* @__PURE__ */ jsxs6("div", { className: "flex items-center gap-1.5 mb-3", style: { color: `rgb(${rgb})` }, children: [
+                    /* @__PURE__ */ jsx9("div", { className: "w-1.5 h-1.5 rounded-full", style: { background: `rgb(${rgb})` } }),
+                    /* @__PURE__ */ jsx9("span", { className: "text-[11px] font-black uppercase tracking-widest", children: group.label })
+                  ] }),
+                  /* @__PURE__ */ jsx9("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3", children: group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = pathname === item.href;
+                    const idx = flatIndex++;
+                    return /* @__PURE__ */ jsxs6(
+                      motion9.button,
+                      {
+                        type: "button",
+                        onClick: () => go(item.href),
+                        initial: { opacity: 0, y: 14, filter: "blur(5px)" },
+                        animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+                        transition: { duration: 0.28, delay: Math.min(idx * 0.018, 0.5), ease: "easeOut" },
+                        whileHover: { y: -3, scale: 1.015 },
+                        style: isActive ? { borderColor: `rgba(${rgb},0.4)` } : void 0,
+                        className: `ash-surface group relative text-left rounded-2xl border p-4 overflow-hidden transition-colors ${isActive ? "" : "border-white/[0.08] hover:border-white/[0.15]"}`,
+                        children: [
+                          /* @__PURE__ */ jsx9("div", { className: "absolute top-0 left-0 right-0 h-px opacity-60", style: { background: `rgba(${rgb},0.7)` } }),
+                          /* @__PURE__ */ jsx9("div", { className: "w-9 h-9 rounded-xl flex items-center justify-center mb-3", style: { background: `rgba(${rgb},0.12)` }, children: /* @__PURE__ */ jsx9(Icon, { size: 16, style: { color: `rgb(${rgb})` } }) }),
+                          /* @__PURE__ */ jsx9("div", { className: "text-sm font-bold text-white mb-0.5", children: item.label }),
+                          /* @__PURE__ */ jsx9("div", { className: "text-[11px] text-white/40 leading-snug", children: item.desc }),
+                          isActive && /* @__PURE__ */ jsx9("span", { className: "absolute top-3 right-3 text-[9px] font-bold", style: { color: `rgb(${rgb})` }, children: "on canvas" }),
+                          /* @__PURE__ */ jsx9("div", { className: "absolute bottom-0 right-0 w-24 h-24 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none", style: { background: `rgba(${rgb},0.18)` } })
+                        ]
+                      },
+                      item.href
+                    );
+                  }) })
+                ] }, group.label);
+              }),
+              filtered.length === 0 && /* @__PURE__ */ jsxs6("div", { className: "text-center text-white/30 text-sm py-20", children: [
+                "No resources match \u201C",
+                query,
+                "\u201D"
+              ] })
+            ] }) })
+          ]
+        }
+      ) }),
+      portalTarget
+    )
   ] });
 }
 
@@ -1018,17 +1043,39 @@ function tileItems(items, boardW, boardH, mode = "wide") {
     return { ...it, x, y, w, h: rowH };
   });
 }
-function fitToBoard(list, boardW, boardH) {
+var FIT_H_TOL = 80;
+function fitToBoard(list, boardW, boardH, from) {
   if (list.length === 0) return list;
-  const extent = Math.max(...list.map((b) => b.x + b.w));
-  if (extent > boardW * 1.5) return tileItems(list, boardW, boardH);
+  if (!list.some((b) => b.placed)) {
+    const tiled = tileItems(list, boardW, boardH);
+    const same = list.every((b, i) => {
+      const t = tiled[i];
+      return t.x === b.x && t.w === b.w && Math.abs(t.y - b.y) <= FIT_H_TOL && Math.abs(t.h - b.h) <= FIT_H_TOL;
+    });
+    return same ? list : tiled;
+  }
+  const right = Math.max(...list.map((b) => b.x + b.w));
+  const bottom = Math.max(...list.map((b) => b.y + b.h));
+  if (right > boardW * 1.5) return tileItems(list, boardW, boardH);
+  const availH = tallH(boardH);
+  const spannedFrom = !!from && from.w !== boardW && right >= from.w - GAP;
+  if (right <= boardW && !spannedFrom) return list;
+  const sx = boardW / right;
+  let sy;
+  if (spannedFrom && from) {
+    sy = bottom >= tallH(from.h) - GAP ? availH / bottom : 1;
+  } else {
+    sy = bottom < availH ? availH / bottom : 1;
+  }
   let changed = false;
   const next = list.map((b) => {
-    const w = Math.min(b.w, boardW);
-    const x = Math.max(0, Math.min(b.x, boardW - w));
-    if (w === b.w && x === b.x) return b;
+    const w = Math.min(boardW, Math.max(MIN_W, Math.round(b.w * sx)));
+    const x = Math.max(0, Math.min(Math.round(b.x * sx), boardW - w));
+    const y = Math.max(0, Math.round(b.y * sy));
+    const h = Math.max(MIN_H, Math.round(b.h * sy));
+    if (w === b.w && x === b.x && y === b.y && h === b.h) return b;
     changed = true;
-    return { ...b, w, x };
+    return { ...b, x, y, w, h };
   });
   return changed ? next : list;
 }
@@ -1084,6 +1131,7 @@ function CanvasProvider({
   const [boardWidth, setBoardWidth] = useState6(1280);
   const boardRef = useRef6(1280);
   const boardHRef = useRef6(820);
+  const measuredRef = useRef6(false);
   const [mode, setMode] = useState6("wide");
   const modeRef = useRef6("wide");
   const maxFor = (m) => maxWindowsFor(m, limitsRef.current);
@@ -1097,6 +1145,8 @@ function CanvasProvider({
     const measure = () => {
       const vw = Math.min(window.innerWidth, window.visualViewport?.width || Infinity);
       const w = Math.max(320, vw - 40);
+      const from = measuredRef.current ? { w: boardRef.current, h: boardHRef.current } : void 0;
+      measuredRef.current = true;
       boardRef.current = w;
       boardHRef.current = Math.max(480, window.innerHeight);
       setBoardWidth(w);
@@ -1113,7 +1163,7 @@ function CanvasProvider({
         } else if (modeChanged) {
           next = tileItems(capList(prev, maxFor("wide")), w, boardHRef.current);
         } else {
-          next = fitToBoard(prev, w, boardHRef.current);
+          next = fitToBoard(prev, w, boardHRef.current, from);
         }
         if (next !== prev) fitAdjustRef.current = true;
         return next;
@@ -2567,7 +2617,7 @@ function useConcierge(opts) {
 
 // src/concierge/ShiftConcierge.tsx
 import { useEffect as useEffect11, useLayoutEffect, useRef as useRef11, useState as useState11 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal as createPortal2 } from "react-dom";
 import { jsx as jsx14, jsxs as jsxs8 } from "react/jsx-runtime";
 var CPS = 48;
 function useLayout(layout) {
@@ -2737,7 +2787,7 @@ function ShiftConcierge(props) {
     }
   );
   if (mode === "column") return node;
-  return portalTarget ? createPortal(node, portalTarget) : node;
+  return portalTarget ? createPortal2(node, portalTarget) : node;
 }
 export {
   ACCENT_RGB,
