@@ -587,6 +587,7 @@ function LiveStat({
 // src/canvas/CanvasTransition.tsx
 var import_navigation = require("next/navigation");
 var import_react7 = require("react");
+var import_react_dom = require("react-dom");
 var import_framer_motion9 = require("framer-motion");
 var import_lucide_react = require("lucide-react");
 var import_jsx_runtime8 = require("react/jsx-runtime");
@@ -630,64 +631,72 @@ function CanvasTransition({
     }
     setShowSheen(false);
   }, [pathname, mounted]);
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(import_framer_motion9.AnimatePresence, { mode: "wait", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
-    import_framer_motion9.motion.div,
-    {
-      initial: firstVisit ? { opacity: 0, y: 14, filter: "blur(7px)" } : { opacity: 0 },
-      animate: { opacity: 1, y: 0, filter: "blur(0px)" },
-      exit: { opacity: 0, filter: "blur(4px)", transition: { duration: 0.16 } },
-      transition: firstVisit ? { type: "spring", stiffness: 240, damping: 28 } : { duration: 0.16, ease: "easeOut" },
-      className: "relative min-h-full",
-      children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(import_framer_motion9.AnimatePresence, { children: showSheen && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
-            import_framer_motion9.motion.div,
-            {
-              initial: { scaleX: 0, opacity: 0.8 },
-              animate: { scaleX: 1, opacity: 0 },
-              exit: { opacity: 0 },
-              transition: { duration: 0.9, ease: "easeOut" },
-              style: {
-                transformOrigin: "left",
-                background: "linear-gradient(90deg, transparent, var(--shift-accent), transparent)"
-              },
-              className: "pointer-events-none fixed top-0 left-0 right-0 h-0.5 z-[60]"
-            }
-          ),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
-            import_framer_motion9.motion.div,
-            {
-              initial: { opacity: 0, y: -6 },
-              animate: { opacity: 1, y: 0 },
-              exit: { opacity: 0, y: -6 },
-              transition: { duration: 0.25 },
-              style: {
-                borderColor: "color-mix(in srgb, var(--shift-accent) 25%, transparent)",
-                boxShadow: "0 0 24px color-mix(in srgb, var(--shift-accent) 18%, transparent)"
-              },
-              className: "ash-surface pointer-events-none fixed top-3 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-1.5 rounded-full border px-3 py-1",
-              children: [
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(import_lucide_react.Sparkles, { size: 10, style: { color: "var(--shift-accent)" }, className: "animate-pulse" }),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { className: "text-[10px] font-bold", style: { color: "var(--shift-accent)" }, children: [
-                  assemblerName,
-                  " is assembling ",
-                  viewLabel(pathname),
-                  "\u2026"
-                ] })
-              ]
-            }
-          )
-        ] }) }),
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(import_framer_motion9.AnimatePresence, { mode: "wait", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+      import_framer_motion9.motion.div,
+      {
+        initial: firstVisit ? { opacity: 0, y: 14, filter: "blur(7px)" } : { opacity: 0 },
+        animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+        exit: { opacity: 0, filter: "blur(4px)", transition: { duration: 0.16 } },
+        transition: firstVisit ? { type: "spring", stiffness: 240, damping: 28 } : { duration: 0.16, ease: "easeOut" },
+        className: "relative min-h-full",
         children
-      ]
-    },
-    pathname
-  ) });
+      },
+      pathname
+    ) }),
+    mounted && (0, import_react_dom.createPortal)(
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(import_framer_motion9.AnimatePresence, { children: showSheen && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+          import_framer_motion9.motion.div,
+          {
+            initial: { scaleX: 0, opacity: 0.8 },
+            animate: { scaleX: 1, opacity: 0 },
+            exit: { opacity: 0 },
+            transition: { duration: 0.9, ease: "easeOut" },
+            style: {
+              top: "env(safe-area-inset-top, 0px)",
+              transformOrigin: "left",
+              background: "linear-gradient(90deg, transparent, var(--shift-accent), transparent)"
+            },
+            className: "pointer-events-none fixed left-0 right-0 h-0.5 z-[60]"
+          },
+          "ash-sweep"
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+          import_framer_motion9.motion.div,
+          {
+            initial: { opacity: 0, y: -6 },
+            animate: { opacity: 1, y: 0 },
+            exit: { opacity: 0, y: -6 },
+            transition: { duration: 0.25 },
+            style: {
+              // Below the notch / status bar in the iOS shell (env() is 0 elsewhere).
+              top: "calc(env(safe-area-inset-top, 0px) + 0.75rem)",
+              borderColor: "color-mix(in srgb, var(--shift-accent) 25%, transparent)",
+              boxShadow: "0 0 24px color-mix(in srgb, var(--shift-accent) 18%, transparent)"
+            },
+            className: "ash-surface pointer-events-none fixed left-1/2 -translate-x-1/2 z-[60] flex items-center gap-1.5 rounded-full border px-3 py-1",
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(import_lucide_react.Sparkles, { size: 10, style: { color: "var(--shift-accent)" }, className: "animate-pulse" }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { className: "text-[10px] font-bold", style: { color: "var(--shift-accent)" }, children: [
+                assemblerName,
+                " is assembling ",
+                viewLabel(pathname),
+                "\u2026"
+              ] })
+            ]
+          },
+          "ash-pill"
+        )
+      ] }) }),
+      document.body
+    )
+  ] });
 }
 
 // src/canvas/CanvasLauncher.tsx
 var import_react8 = require("react");
-var import_react_dom = require("react-dom");
+var import_react_dom2 = require("react-dom");
 var import_navigation2 = require("next/navigation");
 var import_framer_motion10 = require("framer-motion");
 var import_lucide_react2 = require("lucide-react");
@@ -768,7 +777,7 @@ function CanvasLauncher({
         ]
       }
     ),
-    portalTarget && (0, import_react_dom.createPortal)(
+    portalTarget && (0, import_react_dom2.createPortal)(
       /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(import_framer_motion10.AnimatePresence, { children: open && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
         import_framer_motion10.motion.div,
         {
@@ -2726,7 +2735,7 @@ function useConcierge(opts) {
 
 // src/concierge/ShiftConcierge.tsx
 var import_react15 = require("react");
-var import_react_dom2 = require("react-dom");
+var import_react_dom3 = require("react-dom");
 var import_jsx_runtime14 = require("react/jsx-runtime");
 var CPS = 48;
 function useLayout(layout) {
@@ -2909,7 +2918,7 @@ function ShiftConcierge(props) {
     if (!mounted) return null;
     const label = pillLabel ?? speakerName;
     const name = label === speakerName ? `Open ${speakerName}` : `${label}, open ${speakerName}`;
-    return (0, import_react_dom2.createPortal)(
+    return (0, import_react_dom3.createPortal)(
       /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
           "button",
@@ -2997,7 +3006,7 @@ function ShiftConcierge(props) {
     }
   );
   if (mode === "column") return node;
-  return portalTarget ? (0, import_react_dom2.createPortal)(node, portalTarget) : node;
+  return portalTarget ? (0, import_react_dom3.createPortal)(node, portalTarget) : node;
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {

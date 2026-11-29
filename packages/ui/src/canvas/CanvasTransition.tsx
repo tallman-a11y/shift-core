@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles } from "lucide-react";
 
@@ -90,6 +91,7 @@ export function CanvasTransition({
   }, [pathname, mounted]);
 
   return (
+    <>
     <AnimatePresence mode="wait">
       <motion.div
         key={pathname}
@@ -103,33 +105,46 @@ export function CanvasTransition({
         }
         className="relative min-h-full"
       >
-        {/* Assembling indicator — only on first generation of a view this session */}
+        {children}
+      </motion.div>
+    </AnimatePresence>
+    {/* Assembling indicator — only on first generation of a view this session.
+        PORTALED to <body>: the view wrapper above animates `filter`, and a filtered
+        ancestor becomes the containing block for position:fixed children, so inside
+        it the pill moved with the view and ignored the iOS safe area. */}
+    {mounted &&
+      createPortal(
         <AnimatePresence>
           {showSheen && (
             <>
               {/* Top sweep */}
               <motion.div
+                key="ash-sweep"
                 initial={{ scaleX: 0, opacity: 0.8 }}
                 animate={{ scaleX: 1, opacity: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.9, ease: "easeOut" }}
                 style={{
+                  top: "env(safe-area-inset-top, 0px)",
                   transformOrigin: "left",
                   background: "linear-gradient(90deg, transparent, var(--shift-accent), transparent)",
                 }}
-                className="pointer-events-none fixed top-0 left-0 right-0 h-0.5 z-[60]"
+                className="pointer-events-none fixed left-0 right-0 h-0.5 z-[60]"
               />
               {/* Assembling pill */}
               <motion.div
+                key="ash-pill"
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.25 }}
                 style={{
+                  // Below the notch / status bar in the iOS shell (env() is 0 elsewhere).
+                  top: "calc(env(safe-area-inset-top, 0px) + 0.75rem)",
                   borderColor: "color-mix(in srgb, var(--shift-accent) 25%, transparent)",
                   boxShadow: "0 0 24px color-mix(in srgb, var(--shift-accent) 18%, transparent)",
                 }}
-                className="ash-surface pointer-events-none fixed top-3 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-1.5 rounded-full border px-3 py-1"
+                className="ash-surface pointer-events-none fixed left-1/2 -translate-x-1/2 z-[60] flex items-center gap-1.5 rounded-full border px-3 py-1"
               >
                 <Sparkles size={10} style={{ color: "var(--shift-accent)" }} className="animate-pulse" />
                 <span className="text-[10px] font-bold" style={{ color: "var(--shift-accent)" }}>
@@ -138,11 +153,10 @@ export function CanvasTransition({
               </motion.div>
             </>
           )}
-        </AnimatePresence>
-
-        {children}
-      </motion.div>
-    </AnimatePresence>
+        </AnimatePresence>,
+        document.body,
+      )}
+    </>
   );
 }
 

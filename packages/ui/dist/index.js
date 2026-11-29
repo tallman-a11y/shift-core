@@ -505,6 +505,7 @@ function LiveStat({
 // src/canvas/CanvasTransition.tsx
 import { usePathname } from "next/navigation";
 import { useEffect as useEffect4, useState as useState4 } from "react";
+import { createPortal } from "react-dom";
 import { motion as motion8, AnimatePresence } from "framer-motion";
 import { Sparkles } from "lucide-react";
 import { Fragment, jsx as jsx8, jsxs as jsxs5 } from "react/jsx-runtime";
@@ -548,64 +549,72 @@ function CanvasTransition({
     }
     setShowSheen(false);
   }, [pathname, mounted]);
-  return /* @__PURE__ */ jsx8(AnimatePresence, { mode: "wait", children: /* @__PURE__ */ jsxs5(
-    motion8.div,
-    {
-      initial: firstVisit ? { opacity: 0, y: 14, filter: "blur(7px)" } : { opacity: 0 },
-      animate: { opacity: 1, y: 0, filter: "blur(0px)" },
-      exit: { opacity: 0, filter: "blur(4px)", transition: { duration: 0.16 } },
-      transition: firstVisit ? { type: "spring", stiffness: 240, damping: 28 } : { duration: 0.16, ease: "easeOut" },
-      className: "relative min-h-full",
-      children: [
-        /* @__PURE__ */ jsx8(AnimatePresence, { children: showSheen && /* @__PURE__ */ jsxs5(Fragment, { children: [
-          /* @__PURE__ */ jsx8(
-            motion8.div,
-            {
-              initial: { scaleX: 0, opacity: 0.8 },
-              animate: { scaleX: 1, opacity: 0 },
-              exit: { opacity: 0 },
-              transition: { duration: 0.9, ease: "easeOut" },
-              style: {
-                transformOrigin: "left",
-                background: "linear-gradient(90deg, transparent, var(--shift-accent), transparent)"
-              },
-              className: "pointer-events-none fixed top-0 left-0 right-0 h-0.5 z-[60]"
-            }
-          ),
-          /* @__PURE__ */ jsxs5(
-            motion8.div,
-            {
-              initial: { opacity: 0, y: -6 },
-              animate: { opacity: 1, y: 0 },
-              exit: { opacity: 0, y: -6 },
-              transition: { duration: 0.25 },
-              style: {
-                borderColor: "color-mix(in srgb, var(--shift-accent) 25%, transparent)",
-                boxShadow: "0 0 24px color-mix(in srgb, var(--shift-accent) 18%, transparent)"
-              },
-              className: "ash-surface pointer-events-none fixed top-3 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-1.5 rounded-full border px-3 py-1",
-              children: [
-                /* @__PURE__ */ jsx8(Sparkles, { size: 10, style: { color: "var(--shift-accent)" }, className: "animate-pulse" }),
-                /* @__PURE__ */ jsxs5("span", { className: "text-[10px] font-bold", style: { color: "var(--shift-accent)" }, children: [
-                  assemblerName,
-                  " is assembling ",
-                  viewLabel(pathname),
-                  "\u2026"
-                ] })
-              ]
-            }
-          )
-        ] }) }),
+  return /* @__PURE__ */ jsxs5(Fragment, { children: [
+    /* @__PURE__ */ jsx8(AnimatePresence, { mode: "wait", children: /* @__PURE__ */ jsx8(
+      motion8.div,
+      {
+        initial: firstVisit ? { opacity: 0, y: 14, filter: "blur(7px)" } : { opacity: 0 },
+        animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+        exit: { opacity: 0, filter: "blur(4px)", transition: { duration: 0.16 } },
+        transition: firstVisit ? { type: "spring", stiffness: 240, damping: 28 } : { duration: 0.16, ease: "easeOut" },
+        className: "relative min-h-full",
         children
-      ]
-    },
-    pathname
-  ) });
+      },
+      pathname
+    ) }),
+    mounted && createPortal(
+      /* @__PURE__ */ jsx8(AnimatePresence, { children: showSheen && /* @__PURE__ */ jsxs5(Fragment, { children: [
+        /* @__PURE__ */ jsx8(
+          motion8.div,
+          {
+            initial: { scaleX: 0, opacity: 0.8 },
+            animate: { scaleX: 1, opacity: 0 },
+            exit: { opacity: 0 },
+            transition: { duration: 0.9, ease: "easeOut" },
+            style: {
+              top: "env(safe-area-inset-top, 0px)",
+              transformOrigin: "left",
+              background: "linear-gradient(90deg, transparent, var(--shift-accent), transparent)"
+            },
+            className: "pointer-events-none fixed left-0 right-0 h-0.5 z-[60]"
+          },
+          "ash-sweep"
+        ),
+        /* @__PURE__ */ jsxs5(
+          motion8.div,
+          {
+            initial: { opacity: 0, y: -6 },
+            animate: { opacity: 1, y: 0 },
+            exit: { opacity: 0, y: -6 },
+            transition: { duration: 0.25 },
+            style: {
+              // Below the notch / status bar in the iOS shell (env() is 0 elsewhere).
+              top: "calc(env(safe-area-inset-top, 0px) + 0.75rem)",
+              borderColor: "color-mix(in srgb, var(--shift-accent) 25%, transparent)",
+              boxShadow: "0 0 24px color-mix(in srgb, var(--shift-accent) 18%, transparent)"
+            },
+            className: "ash-surface pointer-events-none fixed left-1/2 -translate-x-1/2 z-[60] flex items-center gap-1.5 rounded-full border px-3 py-1",
+            children: [
+              /* @__PURE__ */ jsx8(Sparkles, { size: 10, style: { color: "var(--shift-accent)" }, className: "animate-pulse" }),
+              /* @__PURE__ */ jsxs5("span", { className: "text-[10px] font-bold", style: { color: "var(--shift-accent)" }, children: [
+                assemblerName,
+                " is assembling ",
+                viewLabel(pathname),
+                "\u2026"
+              ] })
+            ]
+          },
+          "ash-pill"
+        )
+      ] }) }),
+      document.body
+    )
+  ] });
 }
 
 // src/canvas/CanvasLauncher.tsx
 import { useEffect as useEffect5, useMemo, useState as useState5 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal as createPortal2 } from "react-dom";
 import { useRouter, usePathname as usePathname2 } from "next/navigation";
 import { motion as motion9, AnimatePresence as AnimatePresence2 } from "framer-motion";
 import { LayoutGrid, X, Search, Sparkles as Sparkles2 } from "lucide-react";
@@ -686,7 +695,7 @@ function CanvasLauncher({
         ]
       }
     ),
-    portalTarget && createPortal(
+    portalTarget && createPortal2(
       /* @__PURE__ */ jsx9(AnimatePresence2, { children: open && /* @__PURE__ */ jsxs6(
         motion9.div,
         {
@@ -2652,7 +2661,7 @@ function useConcierge(opts) {
 
 // src/concierge/ShiftConcierge.tsx
 import { useCallback as useCallback5, useEffect as useEffect11, useLayoutEffect, useRef as useRef11, useState as useState11 } from "react";
-import { createPortal as createPortal2 } from "react-dom";
+import { createPortal as createPortal3 } from "react-dom";
 import { Fragment as Fragment4, jsx as jsx14, jsxs as jsxs8 } from "react/jsx-runtime";
 var CPS = 48;
 function useLayout(layout) {
@@ -2835,7 +2844,7 @@ function ShiftConcierge(props) {
     if (!mounted) return null;
     const label = pillLabel ?? speakerName;
     const name = label === speakerName ? `Open ${speakerName}` : `${label}, open ${speakerName}`;
-    return createPortal2(
+    return createPortal3(
       /* @__PURE__ */ jsxs8(Fragment4, { children: [
         /* @__PURE__ */ jsxs8(
           "button",
@@ -2923,7 +2932,7 @@ function ShiftConcierge(props) {
     }
   );
   if (mode === "column") return node;
-  return portalTarget ? createPortal2(node, portalTarget) : node;
+  return portalTarget ? createPortal3(node, portalTarget) : node;
 }
 export {
   ACCENT_RGB,
