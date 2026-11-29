@@ -61,9 +61,27 @@ describe("fitToBoard", () => {
     expect(fitToBoard(list, 992, 1376)).toBe(list);
   });
 
-  it("an unknown-origin layout taller than the board is never squashed (the board scrolls)", () => {
-    const out = fitToBoard([blk("a", 0, 0, 1400, 1500)], 992, 1376);
-    expect(geo(out)).toEqual([{ x: 0, y: 0, w: 992, h: 1500 }]);
+  it("a stacked (multi-row) restore taller than the board is never squashed (the board scrolls)", () => {
+    // Two rows: bottom 1520 > 1226. sx = 992/1400; sy = 1 (no stretch, no shrink).
+    // w round(1400 × 0.708571) = 992; second row y stays 770.
+    const out = fitToBoard([blk("a", 0, 0, 1400, 750), blk("b", 0, 770, 1400, 750)], 992, 1376);
+    expect(geo(out)).toEqual([{ x: 0, y: 0, w: 992, h: 750 }, { x: 0, y: 770, w: 992, h: 750 }]);
+  });
+
+  it("a one-row layout saved on an iPad portrait restores on a desktop at the screen's height", () => {
+    // Saved 992×1226 (iPad portrait); desktop board 1400, tallH(900) = 750.
+    // Narrower than the board, so x/w stay; 1226 > 750 + FIT_H_TOL → h = 750.
+    const out = fitToBoard([blk("a", 0, 0, 992, 1226)], 1400, 900);
+    expect(geo(out)).toEqual([{ x: 0, y: 0, w: 992, h: 750 }]);
+    // A side-by-side pair from the iPad: both rows fit the height (sy = 750/1226).
+    // h round(1226 × 0.611745) = 750.
+    const pair = fitToBoard([blk("a", 0, 0, 486, 1226), blk("b", 506, 0, 486, 1226)], 1400, 900);
+    expect(geo(pair)).toEqual([{ x: 0, y: 0, w: 486, h: 750 }, { x: 506, y: 0, w: 486, h: 750 }]);
+  });
+
+  it("a one-row restore within the tolerance of the screen's height is left alone", () => {
+    const list = [blk("a", 0, 0, 992, 800)]; // 800 ≤ 750 + 80
+    expect(fitToBoard(list, 1400, 900)).toBe(list);
   });
 
   it("past a 1.5× overflow it re-tiles cleanly instead of scaling", () => {

@@ -1059,11 +1059,14 @@ function fitToBoard(list, boardW, boardH, from) {
   if (right > boardW * 1.5) return tileItems(list, boardW, boardH);
   const availH = tallH(boardH);
   const spannedFrom = !!from && from.w !== boardW && right >= from.w - GAP;
-  if (right <= boardW && !spannedFrom) return list;
-  const sx = boardW / right;
+  const tallRow = !from && list.every((b) => b.y === 0) && bottom > availH + FIT_H_TOL;
+  if (right <= boardW && !spannedFrom && !tallRow) return list;
+  const sx = right > boardW || spannedFrom ? boardW / right : 1;
   let sy;
   if (spannedFrom && from) {
     sy = bottom >= tallH(from.h) - GAP ? availH / bottom : 1;
+  } else if (tallRow) {
+    sy = availH / bottom;
   } else {
     sy = bottom < availH ? availH / bottom : 1;
   }

@@ -344,6 +344,8 @@ export const FIT_H_TOL = 80;
  *   y/h stretch into any free height. Clamping only the width used to keep a
  *   landscape layout's short windows on a portrait iPad and left ~40% of the
  *   board empty (AgentShift play-through 2026-11-26, M6).
+ * - A restored one-row composition taller than the screen by more than
+ *   FIT_H_TOL (portrait tablet → landscape / desktop) fits the screen's height.
  * - `from` is the board the layout was last fitted to, when known (an
  *   in-session resize or rotation). An arrangement that filled that board —
  *   it reached its right edge — is a whole-board composition and is mapped
@@ -364,12 +366,17 @@ export function fitToBoard<T extends CanvasBlock>(list: T[], boardW: number, boa
   if (right > boardW * 1.5) return tileItems(list, boardW, boardH);
   const availH = tallH(boardH);
   const spannedFrom = !!from && from.w !== boardW && right >= from.w - GAP;
-  if (right <= boardW && !spannedFrom) return list;
-  const sx = boardW / right;
+  // A restored ONE-ROW composition taller than this screen (saved on a portrait
+  // tablet, opened on a landscape one or a desktop) fits the screen's height.
+  const tallRow = !from && list.every((b) => b.y === 0) && bottom > availH + FIT_H_TOL;
+  if (right <= boardW && !spannedFrom && !tallRow) return list;
+  const sx = right > boardW || spannedFrom ? boardW / right : 1;
   let sy: number;
   if (spannedFrom && from) {
     // Known origin: a layout that filled the old board's height fills this one.
     sy = bottom >= tallH(from.h) - GAP ? availH / bottom : 1;
+  } else if (tallRow) {
+    sy = availH / bottom;
   } else {
     // Unknown origin (a restore): stretch into free height, never shrink — the
     // board scrolls when a composition is taller than the screen.
