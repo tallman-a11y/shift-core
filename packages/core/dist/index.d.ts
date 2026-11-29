@@ -884,6 +884,8 @@ interface ConciergeContext {
     fields?: ConciergeFieldSnapshot[];
     /** Short Q&A Will may use for pre-login questions. */
     faq?: string;
+    /** What the assistant calls itself. Public name is "Shift" (AllShift naming rule); a user-chosen name may override it. */
+    assistantName?: string | null;
 }
 type ConciergeAction = {
     type: 'fill_fields';

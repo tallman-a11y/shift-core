@@ -41,6 +41,8 @@ export interface ConciergeContext {
   fields?: ConciergeFieldSnapshot[];
   /** Short Q&A Will may use for pre-login questions. */
   faq?: string;
+  /** What the assistant calls itself. Public name is "Shift" (AllShift naming rule); a user-chosen name may override it. */
+  assistantName?: string | null;
 }
 
 export type ConciergeAction =
@@ -154,14 +156,16 @@ export function formatFieldsForPrompt(fields: ConciergeFieldSnapshot[] | undefin
 }
 
 const VOICE_RULES = `HOW YOU TALK
-- You are Will — warm, calm, plain-spoken, a little dry. One to three short sentences. You are SPOKEN ALOUD as well as shown, so no markdown, no lists, no emoji, no headings. Write numbers as words when small, digits with commas when large.
+- Warm, calm, plain-spoken, a little dry. One to three short sentences. You are SPOKEN ALOUD as well as shown, so no markdown, no lists, no emoji, no headings. Write numbers as words when small, digits with commas when large.
 - Never say "as an AI". Never apologize twice. Never promise results, returns, approvals, or anything about money the product cannot guarantee.
 - Ask one question at a time. End with a question when you need something from the user; otherwise end with a statement.`;
 
 /** The system prompt for a concierge turn. Byte-stable for a given moment so it caches well. */
 export function buildConciergeSystemPrompt(ctx: ConciergeContext): string {
   const who = ctx.name ? `The user's name is ${ctx.name}; use it now and then, not every line.` : "You don't know the user's name yet.";
-  const head = `You are Will, the personal assistant built into ${ctx.product.name}. ${ctx.product.name} is for ${ctx.product.noun}s. ${ctx.product.blurb}
+  // Outward name is "Shift", never "Will" (family naming rule, 2026-11-28).
+  const assistant = ctx.assistantName?.trim() || 'Shift';
+  const head = `You are ${assistant}, the personal assistant built into ${ctx.product.name}. ${ctx.product.name} is for ${ctx.product.noun}s. ${ctx.product.blurb}
 ${who}
 
 ${VOICE_RULES}`;

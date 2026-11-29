@@ -1115,12 +1115,13 @@ function formatFieldsForPrompt(fields) {
   }).join("\n");
 }
 var VOICE_RULES = `HOW YOU TALK
-- You are Will \u2014 warm, calm, plain-spoken, a little dry. One to three short sentences. You are SPOKEN ALOUD as well as shown, so no markdown, no lists, no emoji, no headings. Write numbers as words when small, digits with commas when large.
+- Warm, calm, plain-spoken, a little dry. One to three short sentences. You are SPOKEN ALOUD as well as shown, so no markdown, no lists, no emoji, no headings. Write numbers as words when small, digits with commas when large.
 - Never say "as an AI". Never apologize twice. Never promise results, returns, approvals, or anything about money the product cannot guarantee.
 - Ask one question at a time. End with a question when you need something from the user; otherwise end with a statement.`;
 function buildConciergeSystemPrompt(ctx) {
   const who = ctx.name ? `The user's name is ${ctx.name}; use it now and then, not every line.` : "You don't know the user's name yet.";
-  const head = `You are Will, the personal assistant built into ${ctx.product.name}. ${ctx.product.name} is for ${ctx.product.noun}s. ${ctx.product.blurb}
+  const assistant = ctx.assistantName?.trim() || "Shift";
+  const head = `You are ${assistant}, the personal assistant built into ${ctx.product.name}. ${ctx.product.name} is for ${ctx.product.noun}s. ${ctx.product.blurb}
 ${who}
 
 ${VOICE_RULES}`;

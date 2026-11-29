@@ -46,7 +46,8 @@ describe("parseConciergeToolUse", () => {
 describe("buildConciergeSystemPrompt", () => {
   it("describes the step and fields when signed in", () => {
     const p = buildConciergeSystemPrompt(ctx);
-    expect(p).toContain("You are Will");
+    expect(p).toContain("You are Shift");
+    expect(p).not.toContain("Will");
     expect(p).toContain('step 4 of 5: "Strategy"');
     expect(p).toContain("- target_strategy — Primary strategy [select, required] currently empty. choices: flip=Fix & Flip");
     expect(p).toContain('- target_markets — Target markets [multi] currently "Topeka".');
@@ -81,7 +82,8 @@ class FakeProvider implements ModelProvider {
     await opts.toolExecutor?.("bogus", {});
     return { text: " I put Fix and Flip under strategy and Kansas City under markets. Keep going? ", toolsInvoked: ["fill_fields", "bogus"] };
   }
-  async stream(): Promise<never> {
+  // eslint-disable-next-line require-yield
+  async *stream(): AsyncIterable<string> {
     throw new Error("not used");
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "@allshift/core",
-  "version": "0.6.0",
-  "description": "Shift family shared intelligence layer — persona, memory spine, tool registry, embeddings, ShiftBrain orchestrator.",
+  "version": "0.6.1",
+  "description": "Shift family shared intelligence layer \u2014 persona, memory spine, tool registry, embeddings, ShiftBrain orchestrator.",
   "license": "UNLICENSED",
   "private": false,
   "type": "module",
