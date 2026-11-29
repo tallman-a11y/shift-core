@@ -7,6 +7,8 @@ What ships: `<ShiftConcierge>` gets a built-in **Hide** (header button + Escape 
 
 ## 1. Land the branch on master
 
+> **Update 2026-11-28:** master already carries the 0.7.2 commits (fast-forwarded and pushed) plus **@allshift/core 0.6.1** (the onboarding concierge now introduces itself as Shift, never Will). Run the script with no argument so both packages publish.
+
 `publish-ui.ps1` publishes from `C:\Users\tyler\shift-core\packages\<pkg>`, which is the **master checkout**, not this worktree. So master has to carry the commits first:
 
 ```powershell
@@ -27,7 +29,7 @@ npm run type-check -w packages/ui; npm test -w packages/ui; npm pack --dry-run -
 ## 2. Publish (Tyler's npm automation token)
 
 ```powershell
-& "C:\Users\tyler\.claude\shift-ops\publish-ui.ps1" ui
+& "C:\Users\tyler\.claude\shift-ops\publish-ui.ps1"          # publishes @allshift/core 0.6.1 AND @allshift/ui 0.7.2
 ```
 
 It reads `shift-core\packages\ui\package.json` (0.7.2), skips it if that version is already live, and asks once for the `npm_...` automation token (written to a temp `.npmrc` and deleted afterwards). It then runs `npm publish --access public` and polls until the registry shows 0.7.2. Passing `ui` skips core, which is already live at 0.6.0. If the poll times out, check by hand:
