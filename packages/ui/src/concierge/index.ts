@@ -12,7 +12,8 @@ export {
   summarizeFills,
   endsWithQuestion,
   nextLineId,
-  MAX_LINES, shouldOfferMic, readStoredMicChoice, storeMicChoice, MIC_CHOICE_KEY } from "./concierge";
+  MAX_LINES, shouldOfferMic, readStoredMicChoice, storeMicChoice, MIC_CHOICE_KEY,
+  safeLocalStorage, HIDDEN_KEY_PREFIX, hiddenStorageKey, readStoredHidden, storeHidden, latestWillLineId } from "./concierge";
 export type {
   Moment,
   MicChoice,

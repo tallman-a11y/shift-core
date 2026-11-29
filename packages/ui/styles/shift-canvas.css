@@ -105,7 +105,7 @@
 }
 .ash-cg-head { display: flex; align-items: center; gap: 10px; }
 .ash-cg-name { font-weight: 600; letter-spacing: 0.01em; }
-.ash-cg-mute {
+.ash-cg-mute, .ash-cg-hide {
   margin-left: auto;
   font: inherit;
   font-size: 12px;
@@ -117,6 +117,7 @@
   cursor: pointer;
 }
 .ash-cg-mute[aria-pressed="true"] { color: var(--ash-cg-fg); border-color: var(--ash-cg-accent); }
+.ash-cg-hide { margin-left: 8px; }   /* sits right after the voice toggle */
 .ash-cg-lines {
   flex: 1 1 auto;
   min-height: 0;
@@ -212,7 +213,7 @@
   0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ash-cg-accent) 45%, transparent); }
   100% { box-shadow: 0 0 0 12px transparent; }
 }
-.ash-cg-mic:focus-visible, .ash-cg-send:focus-visible, .ash-cg-perm-btn:focus-visible, .ash-cg-mute:focus-visible {
+.ash-cg-mic:focus-visible, .ash-cg-send:focus-visible, .ash-cg-perm-btn:focus-visible, .ash-cg-mute:focus-visible, .ash-cg-hide:focus-visible {
   outline: 2px solid var(--ash-cg-accent);
   outline-offset: 2px;
 }
@@ -243,3 +244,68 @@
   z-index: 60;
 }
 @media (min-width: 720px) { .ash-cg-dock-pad { padding-bottom: 0; } } /* the dock is a column on wide screens */
+
+/* ---- Hide / pill (0.7.2): "Hide" folds the panel into this pill, bottom-right.
+   It carries .ash-cg too, so a product's `.ash-cg { --shift-*: … }` theme reaches
+   it; the two-class selectors below override the panel's own layout. ---- */
+.ash-cg.ash-cg-pill {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  min-height: 44px;
+  padding: 10px 16px 10px 14px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  color: var(--ash-cg-fg);
+  cursor: pointer;
+  animation: ash-cg-pill-in 0.22s ease-out both;
+}
+.ash-cg.ash-cg-pill:focus-visible { outline: 2px solid var(--ash-cg-accent); outline-offset: 2px; }
+.ash-cg-pill-bar { display: inline-flex; flex: 0 0 auto; }
+.ash-cg-pill-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ash-cg-pill-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ash-cg-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ash-cg-accent) 25%, transparent);
+  animation: ash-cg-dot-in 0.3s ease-out both;
+}
+@keyframes ash-cg-pill-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes ash-cg-dot-in {
+  0%   { transform: scale(0); }
+  70%  { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+/* Screen-reader-only (the pill's "new message" status). */
+.ash-cg-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ash-cg.ash-cg-pill, .ash-cg-pill-dot { animation: none; }
+  /* ShiftBar animates with inline styles; still it in the header and the pill. */
+  .ash-cg-bar > span { animation: none !important; }
+}

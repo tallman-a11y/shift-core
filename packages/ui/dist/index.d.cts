@@ -501,6 +501,23 @@ declare function shouldOfferMic(state: Pick<ConciergeState, "micChoice" | "momen
 declare const MIC_CHOICE_KEY = "ash:concierge:mic";
 declare function readStoredMicChoice(storage: Pick<Storage, "getItem"> | null | undefined): MicChoice;
 declare function storeMicChoice(storage: Pick<Storage, "setItem" | "removeItem"> | null | undefined, choice: MicChoice): void;
+/**
+ * The page's localStorage, or null. Reading `window.localStorage` itself throws a
+ * SecurityError when storage is blocked (sandboxed iframe, some private modes), so
+ * the accessor is guarded too, not just getItem/setItem.
+ */
+declare function safeLocalStorage(): Storage | null;
+declare const HIDDEN_KEY_PREFIX = "ash-concierge-closed:";
+/** `ash-concierge-closed:<product>` — "RealShift" and "realshift" share a key. */
+declare function hiddenStorageKey(product?: string | null): string;
+/** true = remembered hidden, false = remembered open, null = nothing remembered (or storage blocked). */
+declare function readStoredHidden(storage: Pick<Storage, "getItem"> | null | undefined, key: string | null | undefined): boolean | null;
+declare function storeHidden(storage: Pick<Storage, "setItem"> | null | undefined, key: string | null | undefined, hidden: boolean): void;
+/**
+ * Id of Will's most recent line. The pill's unread dot compares ids, not counts:
+ * the transcript is capped at MAX_LINES, so its length stops growing.
+ */
+declare function latestWillLineId(lines: readonly Pick<Line, "id" | "who">[]): string | null;
 declare function nextLineId(): string;
 declare function conciergeReducer(state: ConciergeState, ev: ConciergeEvent): ConciergeState;
 declare function greetingForHour(hour: number): "Good morning" | "Good afternoon" | "Good evening";
@@ -709,7 +726,27 @@ interface ShiftConciergeProps {
     /** Live-type Will's latest line (off for reduced motion). */
     typewriter?: boolean;
     className?: string;
+    /** A "Hide" control in the header (and Escape) folds the panel into a pill. Default true. */
+    hideable?: boolean;
+    /** Names the default storage key, `ash-concierge-closed:<product>`. */
+    product?: string;
+    /** localStorage key that remembers hidden/open per device ("1"/"0"). Default `ash-concierge-closed:<product>`; null = don't remember. */
+    storageKey?: string | null;
+    /** Start folded on this mount (e.g. quiet reference pages). A remembered choice still wins once mounted. */
+    defaultHidden?: boolean;
+    /** The moment Shift is guiding (any string). When it changes, the panel reopens. */
+    moment?: string;
+    /** Reopen when `moment` changes. Default true. */
+    reopenOnMoment?: boolean;
+    /** Pill text. Default speakerName. */
+    pillLabel?: string;
+    /** Light the pill's dot (e.g. a dwell nudge). It also lights by itself when Will speaks while hidden. */
+    pillAttention?: boolean;
+    /** The person opened the panel from the pill. */
+    onOpen?: () => void;
+    /** After every hidden/open change: Hide, Escape, the pill, a new moment, a remembered choice. */
+    onHiddenChange?: (hidden: boolean) => void;
 }
-declare function ShiftConcierge(props: ShiftConciergeProps): react.JSX.Element;
+declare function ShiftConcierge(props: ShiftConciergeProps): react.JSX.Element | null;
 
-export { ACCENT_RGB, type Accent, type AskRequest, type AskResult, type AudioGate, type BlockWidth, type CanvasBlock, CanvasLauncher, type CanvasLauncherProps, type CanvasLimits, type CanvasMode, CanvasProvider, CanvasTransition, type CanvasTransitionProps, type ConciergeAdapters, type ConciergeEvent, ConciergeField, type ConciergeFieldProps, ConciergeFields, type ConciergeFieldsValue, type ConciergeNav, type ConciergeScript, type ConciergeState, DEFAULT_H, DUO_FOCUS_SHARE, FILL_HIGHLIGHT_MS, type FieldOption, type FieldSnapshot, type FieldSpec, type FieldType, type FillRequest, type FillResult, GAP, type GenPhase, GenerativeView, type GenerativeViewProps, type HeyShiftConfig, type HeyShiftReturn, HolographicShine, type HolographicShineProps, type LauncherGroup, type LauncherItem, type Line, type Listener, type ListenerHandlers, LiveCard, type LiveCardProps, LiveStat, type LiveStatProps, MAX_LINES, MAX_WINDOWS, MAX_WINDOWS_PHONE, MIC_CHOICE_KEY, MIN_H, MIN_W, type MicChoice, type Moment, PageTransition, type PageTransitionProps, type ResolveBlock, SILENCE_MS, type SavedBlock, ScrollGenerateCard, type ScrollGenerateCardProps, ShiftBar, type ShiftBarProps, type ShiftBarState, ShiftCard, type ShiftCardProps, ShiftConcierge, type ShiftConciergeProps, type SnapBox, type SnapGhost, type SnapLayout, type SnapPreview, type StepContext, TiltCard, type TiltCardProps, type UseConciergeOptions, type UseConciergeReturn, type UseGenerateOptions, WIDTH_SPAN, WINDOW_MS, cleanName, coerceFill, coerceFills, conciergeReducer, detectMode, endsWithQuestion, greetingForHour, initialConciergeState, isShiftShell, matchOption, maxWindowsFor, nextLineId, parseMoney, readStoredMicChoice, requestMicrophone, shouldOfferMic, snapshotForPrompt, storeMicChoice, summarizeFills, tallH, useAudioGate, useCanvas, useConcierge, useConciergeFields, useConciergeNav, useGenerate, useHeyShift, webSpeechListener, webSpeechSupported };
+export { ACCENT_RGB, type Accent, type AskRequest, type AskResult, type AudioGate, type BlockWidth, type CanvasBlock, CanvasLauncher, type CanvasLauncherProps, type CanvasLimits, type CanvasMode, CanvasProvider, CanvasTransition, type CanvasTransitionProps, type ConciergeAdapters, type ConciergeEvent, ConciergeField, type ConciergeFieldProps, ConciergeFields, type ConciergeFieldsValue, type ConciergeNav, type ConciergeScript, type ConciergeState, DEFAULT_H, DUO_FOCUS_SHARE, FILL_HIGHLIGHT_MS, type FieldOption, type FieldSnapshot, type FieldSpec, type FieldType, type FillRequest, type FillResult, GAP, type GenPhase, GenerativeView, type GenerativeViewProps, HIDDEN_KEY_PREFIX, type HeyShiftConfig, type HeyShiftReturn, HolographicShine, type HolographicShineProps, type LauncherGroup, type LauncherItem, type Line, type Listener, type ListenerHandlers, LiveCard, type LiveCardProps, LiveStat, type LiveStatProps, MAX_LINES, MAX_WINDOWS, MAX_WINDOWS_PHONE, MIC_CHOICE_KEY, MIN_H, MIN_W, type MicChoice, type Moment, PageTransition, type PageTransitionProps, type ResolveBlock, SILENCE_MS, type SavedBlock, ScrollGenerateCard, type ScrollGenerateCardProps, ShiftBar, type ShiftBarProps, type ShiftBarState, ShiftCard, type ShiftCardProps, ShiftConcierge, type ShiftConciergeProps, type SnapBox, type SnapGhost, type SnapLayout, type SnapPreview, type StepContext, TiltCard, type TiltCardProps, type UseConciergeOptions, type UseConciergeReturn, type UseGenerateOptions, WIDTH_SPAN, WINDOW_MS, cleanName, coerceFill, coerceFills, conciergeReducer, detectMode, endsWithQuestion, greetingForHour, hiddenStorageKey, initialConciergeState, isShiftShell, latestWillLineId, matchOption, maxWindowsFor, nextLineId, parseMoney, readStoredHidden, readStoredMicChoice, requestMicrophone, safeLocalStorage, shouldOfferMic, snapshotForPrompt, storeHidden, storeMicChoice, summarizeFills, tallH, useAudioGate, useCanvas, useConcierge, useConciergeFields, useConciergeNav, useGenerate, useHeyShift, webSpeechListener, webSpeechSupported };

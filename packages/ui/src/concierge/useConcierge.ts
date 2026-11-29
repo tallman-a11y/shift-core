@@ -16,6 +16,7 @@ import {
   initialConciergeState,
   nextLineId,
   readStoredMicChoice,
+  safeLocalStorage,
   shouldOfferMic,
   storeMicChoice,
   summarizeFills,
@@ -122,7 +123,7 @@ export function useConcierge(opts: UseConciergeOptions): UseConciergeReturn {
   const { script, adapters, enabled = true, initialMoment = "landing", nameFieldId, fields = null, initialMuted = false, initialName = null, rememberMic = true } = opts;
   const rememberRef = useRef(rememberMic);
   rememberRef.current = rememberMic;
-  const storage = useCallback(() => (rememberRef.current && typeof window !== "undefined" ? window.localStorage : null), []);
+  const storage = useCallback(() => (rememberRef.current ? safeLocalStorage() : null), []);
   const [state, dispatch] = useReducer(conciergeReducer, undefined, () => ({ ...initialConciergeState(initialMoment), muted: initialMuted, name: initialName }));
   const [input, setInput] = useState("");
   const [speaking, setSpeaking] = useState(false);

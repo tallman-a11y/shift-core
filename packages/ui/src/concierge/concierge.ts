@@ -108,6 +108,61 @@ export function storeMicChoice(storage: Pick<Storage, "setItem" | "removeItem"> 
   }
 }
 
+/**
+ * The page's localStorage, or null. Reading `window.localStorage` itself throws a
+ * SecurityError when storage is blocked (sandboxed iframe, some private modes), so
+ * the accessor is guarded too, not just getItem/setItem.
+ */
+export function safeLocalStorage(): Storage | null {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+// ── Hide / pill (0.7.2) ──────────────────────────────────────────────────────
+// "Hide" folds the panel into a small pill; the engine keeps running underneath.
+// The choice is remembered per device under one key per product ("1" hidden,
+// "0" open — the format RealShift used for `rs-concierge-closed`).
+
+export const HIDDEN_KEY_PREFIX = "ash-concierge-closed:";
+
+/** `ash-concierge-closed:<product>` — "RealShift" and "realshift" share a key. */
+export function hiddenStorageKey(product?: string | null): string {
+  const slug = (product ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return HIDDEN_KEY_PREFIX + (slug || "shift");
+}
+
+/** true = remembered hidden, false = remembered open, null = nothing remembered (or storage blocked). */
+export function readStoredHidden(storage: Pick<Storage, "getItem"> | null | undefined, key: string | null | undefined): boolean | null {
+  if (!key) return null;
+  try {
+    const v = storage?.getItem(key);
+    return v === "1" ? true : v === "0" ? false : null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeHidden(storage: Pick<Storage, "setItem"> | null | undefined, key: string | null | undefined, hidden: boolean): void {
+  if (!key) return;
+  try {
+    storage?.setItem(key, hidden ? "1" : "0");
+  } catch {
+    /* private mode / blocked storage: the choice just doesn't persist */
+  }
+}
+
+/**
+ * Id of Will's most recent line. The pill's unread dot compares ids, not counts:
+ * the transcript is capped at MAX_LINES, so its length stops growing.
+ */
+export function latestWillLineId(lines: readonly Pick<Line, "id" | "who">[]): string | null {
+  for (let i = lines.length - 1; i >= 0; i--) if (lines[i].who === "will") return lines[i].id;
+  return null;
+}
+
 let lineSeq = 0;
 export function nextLineId(): string {
   lineSeq += 1;

@@ -1814,6 +1814,38 @@ function storeMicChoice(storage, choice) {
   } catch {
   }
 }
+function safeLocalStorage() {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+var HIDDEN_KEY_PREFIX = "ash-concierge-closed:";
+function hiddenStorageKey(product) {
+  const slug = (product ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return HIDDEN_KEY_PREFIX + (slug || "shift");
+}
+function readStoredHidden(storage, key) {
+  if (!key) return null;
+  try {
+    const v = storage?.getItem(key);
+    return v === "1" ? true : v === "0" ? false : null;
+  } catch {
+    return null;
+  }
+}
+function storeHidden(storage, key, hidden) {
+  if (!key) return;
+  try {
+    storage?.setItem(key, hidden ? "1" : "0");
+  } catch {
+  }
+}
+function latestWillLineId(lines) {
+  for (let i = lines.length - 1; i >= 0; i--) if (lines[i].who === "will") return lines[i].id;
+  return null;
+}
 var lineSeq = 0;
 function nextLineId() {
   lineSeq += 1;
@@ -2300,7 +2332,7 @@ function useConcierge(opts) {
   const { script, adapters, enabled = true, initialMoment = "landing", nameFieldId, fields = null, initialMuted = false, initialName = null, rememberMic = true } = opts;
   const rememberRef = useRef10(rememberMic);
   rememberRef.current = rememberMic;
-  const storage = useCallback4(() => rememberRef.current && typeof window !== "undefined" ? window.localStorage : null, []);
+  const storage = useCallback4(() => rememberRef.current ? safeLocalStorage() : null, []);
   const [state, dispatch] = useReducer(conciergeReducer, void 0, () => ({ ...initialConciergeState(initialMoment), muted: initialMuted, name: initialName }));
   const [input, setInput] = useState10("");
   const [speaking, setSpeaking] = useState10(false);
@@ -2566,9 +2598,9 @@ function useConcierge(opts) {
 }
 
 // src/concierge/ShiftConcierge.tsx
-import { useEffect as useEffect11, useLayoutEffect, useRef as useRef11, useState as useState11 } from "react";
+import { useCallback as useCallback5, useEffect as useEffect11, useLayoutEffect, useRef as useRef11, useState as useState11 } from "react";
 import { createPortal } from "react-dom";
-import { jsx as jsx14, jsxs as jsxs8 } from "react/jsx-runtime";
+import { Fragment as Fragment4, jsx as jsx14, jsxs as jsxs8 } from "react/jsx-runtime";
 var CPS = 48;
 function useLayout(layout) {
   const wide = layout === "auto-float" ? "float" : "column";
@@ -2645,10 +2677,52 @@ function ShiftConcierge(props) {
     permissionText,
     dockLines = 3,
     typewriter = true,
-    className = ""
+    className = "",
+    hideable = true,
+    product,
+    storageKey,
+    defaultHidden = false,
+    moment,
+    reopenOnMoment = true,
+    pillLabel,
+    pillAttention = false,
+    onOpen,
+    onHiddenChange
   } = props;
   const mode = useLayout(layout);
-  const kb = useKeyboardOffset(mode === "dock");
+  const key = hideable ? storageKey === void 0 ? hiddenStorageKey(product) : storageKey : null;
+  const [hiddenState, setHidden] = useState11(defaultHidden);
+  const hidden = hideable && hiddenState;
+  const [mounted, setMounted] = useState11(false);
+  useEffect11(() => {
+    setMounted(true);
+  }, []);
+  useLayoutEffect(() => {
+    if (!key) return;
+    const stored = readStoredHidden(safeLocalStorage(), key);
+    if (stored !== null) setHidden(stored);
+  }, [key]);
+  const lastMoment = useRef11(moment);
+  useEffect11(() => {
+    if (moment === lastMoment.current) return;
+    lastMoment.current = moment;
+    if (reopenOnMoment) setHidden(false);
+  }, [moment, reopenOnMoment]);
+  const onHiddenChangeRef = useRef11(onHiddenChange);
+  useLayoutEffect(() => {
+    onHiddenChangeRef.current = onHiddenChange;
+  });
+  const reported = useRef11(hidden);
+  useEffect11(() => {
+    if (reported.current === hidden) return;
+    reported.current = hidden;
+    onHiddenChangeRef.current?.(hidden);
+  }, [hidden]);
+  const latestWill = latestWillLineId(lines);
+  const [seenWill, setSeenWill] = useState11(latestWill);
+  if (!hidden && seenWill !== latestWill) setSeenWill(latestWill);
+  const unread = hidden && latestWill !== null && latestWill !== seenWill;
+  const kb = useKeyboardOffset(mode === "dock" && !hidden);
   const reduced = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const last = lines[lines.length - 1];
   const lastWill = last?.who === "will" ? last : null;
@@ -2656,23 +2730,80 @@ function ShiftConcierge(props) {
   const shown = mode === "dock" ? lines.slice(-dockLines) : lines;
   const scroller = useRef11(null);
   const inputRef = useRef11(null);
+  const hideRef = useRef11(null);
+  const pillRef = useRef11(null);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [shown.length, typed]);
+  }, [shown.length, typed, hidden]);
   useEffect11(() => {
     if (micChoice === "text") inputRef.current?.focus();
   }, [micChoice]);
+  const focusNext = useRef11(null);
+  useEffect11(() => {
+    const target = focusNext.current;
+    if (!target) return;
+    focusNext.current = null;
+    if (target === "pill") {
+      pillRef.current?.focus();
+      return;
+    }
+    const box = inputRef.current;
+    (mode !== "dock" && box && !box.disabled ? box : hideRef.current)?.focus();
+  }, [hidden, mode]);
+  const hide = useCallback5(() => {
+    if (!hideable) return;
+    focusNext.current = "pill";
+    setHidden(true);
+    storeHidden(safeLocalStorage(), key, true);
+  }, [hideable, key]);
+  const open = () => {
+    focusNext.current = "panel";
+    setHidden(false);
+    storeHidden(safeLocalStorage(), key, false);
+    onOpen?.();
+  };
   const onKey = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       onSend();
     }
   };
+  const onPanelKey = (e) => {
+    if (e.key !== "Escape" || !hideable || e.defaultPrevented || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    hide();
+  };
   const [portalTarget, setPortalTarget] = useState11(null);
   useEffect11(() => {
     setPortalTarget(mode === "column" ? null : document.body);
   }, [mode]);
+  if (hidden) {
+    if (!mounted) return null;
+    const label = pillLabel ?? speakerName;
+    const name = label === speakerName ? `Open ${speakerName}` : `${label}, open ${speakerName}`;
+    return createPortal(
+      /* @__PURE__ */ jsxs8(Fragment4, { children: [
+        /* @__PURE__ */ jsxs8(
+          "button",
+          {
+            ref: pillRef,
+            type: "button",
+            className: "ash-cg ash-cg-pill ash-surface",
+            onClick: open,
+            "aria-label": unread ? `${name}, new message` : name,
+            children: [
+              /* @__PURE__ */ jsx14("span", { className: "ash-cg-pill-bar", "aria-hidden": true, children: /* @__PURE__ */ jsx14(ShiftBar, { state: barState, size: 5, className: "ash-cg-bar" }) }),
+              /* @__PURE__ */ jsx14("span", { className: "ash-cg-pill-label", children: label }),
+              (unread || pillAttention) && /* @__PURE__ */ jsx14("span", { className: "ash-cg-pill-dot", "aria-hidden": true })
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsx14("span", { className: "ash-cg-sr", role: "status", children: unread ? `New message from ${speakerName}` : "" })
+      ] }),
+      document.body
+    );
+  }
   const listening = barState === "listening";
   const node = /* @__PURE__ */ jsxs8(
     "aside",
@@ -2680,11 +2811,13 @@ function ShiftConcierge(props) {
       className: `ash-cg ash-cg--${mode} ash-surface${className ? ` ${className}` : ""}`,
       style: mode === "dock" ? { bottom: kb } : void 0,
       "aria-label": `${speakerName}, your assistant`,
+      onKeyDown: hideable ? onPanelKey : void 0,
       children: [
         /* @__PURE__ */ jsxs8("div", { className: "ash-cg-head", children: [
-          /* @__PURE__ */ jsx14(ShiftBar, { state: barState, size: 6 }),
+          /* @__PURE__ */ jsx14(ShiftBar, { state: barState, size: 6, className: "ash-cg-bar" }),
           /* @__PURE__ */ jsx14("span", { className: "ash-cg-name", children: speakerName }),
-          /* @__PURE__ */ jsx14("button", { type: "button", className: "ash-cg-mute", onClick: onToggleMute, "aria-pressed": muted, "aria-label": muted ? `Unmute ${speakerName}` : `Mute ${speakerName}`, children: muted ? "Voice off" : "Voice on" })
+          /* @__PURE__ */ jsx14("button", { type: "button", className: "ash-cg-mute", onClick: onToggleMute, "aria-pressed": muted, "aria-label": muted ? `Unmute ${speakerName}` : `Mute ${speakerName}`, children: muted ? "Voice off" : "Voice on" }),
+          hideable && /* @__PURE__ */ jsx14("button", { ref: hideRef, type: "button", className: "ash-cg-hide", onClick: hide, "aria-label": `Hide ${speakerName}`, "aria-keyshortcuts": "Escape", children: "Hide" })
         ] }),
         /* @__PURE__ */ jsx14("div", { ref: scroller, className: "ash-cg-lines", "aria-live": "polite", "aria-relevant": "additions text", children: shown.map((l) => /* @__PURE__ */ jsxs8("p", { className: `ash-cg-line ash-cg-line--${l.who}`, children: [
           l === lastWill ? typed : l.text,
@@ -2751,6 +2884,7 @@ export {
   FILL_HIGHLIGHT_MS,
   GAP,
   GenerativeView,
+  HIDDEN_KEY_PREFIX,
   HolographicShine,
   LiveCard,
   LiveStat,
@@ -2776,16 +2910,21 @@ export {
   detectMode,
   endsWithQuestion,
   greetingForHour,
+  hiddenStorageKey,
   initialConciergeState,
   isShiftShell,
+  latestWillLineId,
   matchOption,
   maxWindowsFor,
   nextLineId,
   parseMoney,
+  readStoredHidden,
   readStoredMicChoice,
   requestMicrophone,
+  safeLocalStorage,
   shouldOfferMic,
   snapshotForPrompt,
+  storeHidden,
   storeMicChoice,
   summarizeFills,
   tallH,

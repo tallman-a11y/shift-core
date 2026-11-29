@@ -6,7 +6,13 @@ import {
   conciergeReducer,
   endsWithQuestion,
   greetingForHour,
+  HIDDEN_KEY_PREFIX,
+  hiddenStorageKey,
   initialConciergeState,
+  latestWillLineId,
+  readStoredHidden,
+  safeLocalStorage,
+  storeHidden,
   matchOption,
   readStoredMicChoice,
   shouldOfferMic,
@@ -195,5 +201,87 @@ describe("voice-or-type card (0.7.1)", () => {
   });
   it("a restored voice choice starts the state ready to listen", () => {
     expect(initialConciergeState("landing", "voice").micChoice).toBe("voice");
+  });
+});
+
+describe("hide / pill (0.7.2)", () => {
+  const memStorage = () => {
+    const mem = new Map<string, string>();
+    return { mem, getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+  };
+
+  it("keys the remembered choice per product", () => {
+    expect(hiddenStorageKey("realshift")).toBe("ash-concierge-closed:realshift");
+    expect(hiddenStorageKey("RealShift")).toBe("ash-concierge-closed:realshift");
+    expect(hiddenStorageKey("Fund Shift!")).toBe("ash-concierge-closed:fund-shift");
+    expect(hiddenStorageKey()).toBe("ash-concierge-closed:shift");
+    expect(hiddenStorageKey("  ")).toBe(`${HIDDEN_KEY_PREFIX}shift`);
+  });
+
+  it("remembers hidden and open in RealShift's 1/0 format", () => {
+    const s = memStorage();
+    const key = hiddenStorageKey("agentshift");
+    expect(readStoredHidden(s, key)).toBeNull();
+    storeHidden(s, key, true);
+    expect(s.mem.get(key)).toBe("1");
+    expect(readStoredHidden(s, key)).toBe(true);
+    storeHidden(s, key, false);
+    expect(s.mem.get(key)).toBe("0");
+    expect(readStoredHidden(s, key)).toBe(false);
+    // An existing RealShift device keeps its choice when the product passes its old key.
+    s.mem.set("rs-concierge-closed", "1");
+    expect(readStoredHidden(s, "rs-concierge-closed")).toBe(true);
+    s.mem.set(key, "yes");
+    expect(readStoredHidden(s, key)).toBeNull();
+  });
+
+  it("does nothing without a key and survives broken storage", () => {
+    const s = memStorage();
+    storeHidden(s, null, true);
+    expect(s.mem.size).toBe(0);
+    expect(readStoredHidden(s, null)).toBeNull();
+    const broken = {
+      getItem: () => { throw new Error("blocked"); },
+      setItem: () => { throw new Error("quota"); },
+    };
+    expect(readStoredHidden(broken, "k")).toBeNull();
+    expect(() => storeHidden(broken, "k", true)).not.toThrow();
+    expect(readStoredHidden(null, "k")).toBeNull();
+    expect(() => storeHidden(undefined, "k", false)).not.toThrow();
+  });
+
+  it("finds Will's latest line by id (the unread dot survives the transcript cap)", () => {
+    expect(latestWillLineId([])).toBeNull();
+    expect(latestWillLineId([{ id: "u1", who: "user" }])).toBeNull();
+    expect(latestWillLineId([{ id: "w1", who: "will" }, { id: "u1", who: "user" }])).toBe("w1");
+    let s = initialConciergeState("landing");
+    for (let i = 0; i < 45; i++) s = conciergeReducer(s, { type: "will", text: `${i}`, id: `w${i}` });
+    const before = latestWillLineId(s.lines);
+    s = conciergeReducer(s, { type: "will", text: "new", id: "wNew" });
+    expect(s.lines.length).toBe(40);
+    expect(latestWillLineId(s.lines)).not.toBe(before);
+    expect(latestWillLineId(s.lines)).toBe("wNew");
+  });
+});
+
+describe("safeLocalStorage", () => {
+  const g = globalThis as { window?: unknown };
+  it("is null without a window and when the storage getter itself throws", () => {
+    expect(safeLocalStorage()).toBeNull();
+    g.window = Object.defineProperty({}, "localStorage", { get() { throw new Error("SecurityError"); } });
+    try {
+      expect(safeLocalStorage()).toBeNull();
+    } finally {
+      delete g.window;
+    }
+  });
+  it("returns the page's storage when it is there", () => {
+    const store = { getItem: () => null };
+    g.window = { localStorage: store };
+    try {
+      expect(safeLocalStorage()).toBe(store);
+    } finally {
+      delete g.window;
+    }
   });
 });
