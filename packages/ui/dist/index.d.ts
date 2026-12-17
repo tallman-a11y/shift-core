@@ -273,14 +273,22 @@ declare function PageTransition({ children, className }: PageTransitionProps): r
 
 declare const MAX_WINDOWS = 4;
 declare const MAX_WINDOWS_PHONE = 2;
+declare const MAX_WINDOWS_COMPACT = 1;
 type CanvasMode = "wide" | "phone";
+type CanvasTier = "compact" | "duo-portrait" | "duo-landscape" | "wide";
 type CanvasLimits = {
     wide?: number;
     phone?: number;
+    compact?: number;
 };
+declare const COMPACT_MAX_SHORT = 450;
+declare const PHONE_MAX_SHORT = 600;
+declare const PHONE_MAX_W = 720;
 declare const DUO_FOCUS_SHARE = 0.62;
+declare function detectTier(innerWidth: number, innerHeight: number, coarsePointer: boolean): CanvasTier;
+declare function tierMode(tier: CanvasTier): CanvasMode;
 declare function detectMode(innerWidth: number, innerHeight: number, coarsePointer: boolean): CanvasMode;
-declare function maxWindowsFor(mode: CanvasMode, limits?: CanvasLimits): number;
+declare function maxWindowsFor(tier: CanvasTier | CanvasMode, limits?: CanvasLimits): number;
 
 declare const GAP = 20;
 declare const DEFAULT_H = 420;
@@ -374,6 +382,7 @@ interface CanvasApi {
     setActiveId: (id: string | null) => void;
     boardWidth: number;
     mode: CanvasMode;
+    tier: CanvasTier;
     maxBlocks: number;
 }
 declare function useCanvas(): CanvasApi;
@@ -757,4 +766,4 @@ interface ShiftConciergeProps {
 }
 declare function ShiftConcierge(props: ShiftConciergeProps): react.JSX.Element | null;
 
-export { ACCENT_RGB, type Accent, type AskRequest, type AskResult, type AudioGate, type BlockWidth, type CanvasBlock, CanvasLauncher, type CanvasLauncherProps, type CanvasLimits, type CanvasMode, CanvasProvider, CanvasTransition, type CanvasTransitionProps, type ConciergeAdapters, type ConciergeEvent, ConciergeField, type ConciergeFieldProps, ConciergeFields, type ConciergeFieldsValue, type ConciergeNav, type ConciergeScript, type ConciergeState, DEFAULT_H, DUO_FOCUS_SHARE, FILL_HIGHLIGHT_MS, type FieldOption, type FieldSnapshot, type FieldSpec, type FieldType, type FillRequest, type FillResult, GAP, type GenPhase, GenerativeView, type GenerativeViewProps, HIDDEN_KEY_PREFIX, type HeyShiftConfig, type HeyShiftReturn, HolographicShine, type HolographicShineProps, type LauncherGroup, type LauncherItem, type Line, type Listener, type ListenerHandlers, LiveCard, type LiveCardProps, LiveStat, type LiveStatProps, MAX_LINES, MAX_WINDOWS, MAX_WINDOWS_PHONE, MIC_CHOICE_KEY, MIN_H, MIN_W, type MicChoice, type Moment, PageTransition, type PageTransitionProps, type ResolveBlock, SILENCE_MS, type SavedBlock, ScrollGenerateCard, type ScrollGenerateCardProps, ShiftBar, type ShiftBarProps, type ShiftBarState, ShiftCard, type ShiftCardProps, ShiftConcierge, type ShiftConciergeProps, type SnapBox, type SnapGhost, type SnapLayout, type SnapPreview, type StepContext, TiltCard, type TiltCardProps, type UseConciergeOptions, type UseConciergeReturn, type UseGenerateOptions, WIDTH_SPAN, WINDOW_MS, cleanName, coerceFill, coerceFills, conciergeReducer, detectMode, endsWithQuestion, greetingForHour, hiddenStorageKey, initialConciergeState, isShiftShell, latestWillLineId, matchOption, maxWindowsFor, nextLineId, parseMoney, readStoredHidden, readStoredMicChoice, requestMicrophone, safeLocalStorage, shouldOfferMic, snapshotForPrompt, storeHidden, storeMicChoice, summarizeFills, tallH, useAudioGate, useCanvas, useConcierge, useConciergeFields, useConciergeNav, useGenerate, useHeyShift, webSpeechListener, webSpeechSupported };
+export { ACCENT_RGB, type Accent, type AskRequest, type AskResult, type AudioGate, type BlockWidth, COMPACT_MAX_SHORT, type CanvasBlock, CanvasLauncher, type CanvasLauncherProps, type CanvasLimits, type CanvasMode, CanvasProvider, type CanvasTier, CanvasTransition, type CanvasTransitionProps, type ConciergeAdapters, type ConciergeEvent, ConciergeField, type ConciergeFieldProps, ConciergeFields, type ConciergeFieldsValue, type ConciergeNav, type ConciergeScript, type ConciergeState, DEFAULT_H, DUO_FOCUS_SHARE, FILL_HIGHLIGHT_MS, type FieldOption, type FieldSnapshot, type FieldSpec, type FieldType, type FillRequest, type FillResult, GAP, type GenPhase, GenerativeView, type GenerativeViewProps, HIDDEN_KEY_PREFIX, type HeyShiftConfig, type HeyShiftReturn, HolographicShine, type HolographicShineProps, type LauncherGroup, type LauncherItem, type Line, type Listener, type ListenerHandlers, LiveCard, type LiveCardProps, LiveStat, type LiveStatProps, MAX_LINES, MAX_WINDOWS, MAX_WINDOWS_COMPACT, MAX_WINDOWS_PHONE, MIC_CHOICE_KEY, MIN_H, MIN_W, type MicChoice, type Moment, PHONE_MAX_SHORT, PHONE_MAX_W, PageTransition, type PageTransitionProps, type ResolveBlock, SILENCE_MS, type SavedBlock, ScrollGenerateCard, type ScrollGenerateCardProps, ShiftBar, type ShiftBarProps, type ShiftBarState, ShiftCard, type ShiftCardProps, ShiftConcierge, type ShiftConciergeProps, type SnapBox, type SnapGhost, type SnapLayout, type SnapPreview, type StepContext, TiltCard, type TiltCardProps, type UseConciergeOptions, type UseConciergeReturn, type UseGenerateOptions, WIDTH_SPAN, WINDOW_MS, cleanName, coerceFill, coerceFills, conciergeReducer, detectMode, detectTier, endsWithQuestion, greetingForHour, hiddenStorageKey, initialConciergeState, isShiftShell, latestWillLineId, matchOption, maxWindowsFor, nextLineId, parseMoney, readStoredHidden, readStoredMicChoice, requestMicrophone, safeLocalStorage, shouldOfferMic, snapshotForPrompt, storeHidden, storeMicChoice, summarizeFills, tallH, tierMode, useAudioGate, useCanvas, useConcierge, useConciergeFields, useConciergeNav, useGenerate, useHeyShift, webSpeechListener, webSpeechSupported };

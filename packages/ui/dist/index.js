@@ -833,17 +833,31 @@ import { createContext, useCallback, useContext, useEffect as useEffect6, useMem
 // src/canvas/duo.ts
 var MAX_WINDOWS = 4;
 var MAX_WINDOWS_PHONE = 2;
+var MAX_WINDOWS_COMPACT = 1;
+var COMPACT_MAX_SHORT = 450;
+var PHONE_MAX_SHORT = 600;
+var PHONE_MAX_W = 720;
 var DUO_FOCUS_SHARE = 0.62;
 var PHONE_CHROME = 220;
 var DUO_GAP = 12;
 var DUO_MIN_H = 160;
-function detectMode(innerWidth, innerHeight, coarsePointer) {
-  if (innerWidth < 720) return "phone";
-  if (coarsePointer && Math.min(innerWidth, innerHeight) < 600) return "phone";
+function detectTier(innerWidth, innerHeight, coarsePointer) {
+  const short = Math.min(innerWidth, innerHeight);
+  const landscape = innerWidth > innerHeight;
+  if (coarsePointer && short < COMPACT_MAX_SHORT) return "compact";
+  if (innerWidth < PHONE_MAX_W || coarsePointer && short < PHONE_MAX_SHORT) {
+    return landscape ? "duo-landscape" : "duo-portrait";
+  }
   return "wide";
 }
-function maxWindowsFor(mode, limits) {
-  const n = mode === "phone" ? limits?.phone ?? MAX_WINDOWS_PHONE : limits?.wide ?? MAX_WINDOWS;
+function tierMode(tier) {
+  return tier === "wide" ? "wide" : "phone";
+}
+function detectMode(innerWidth, innerHeight, coarsePointer) {
+  return tierMode(detectTier(innerWidth, innerHeight, coarsePointer));
+}
+function maxWindowsFor(tier, limits) {
+  const n = tier === "wide" ? limits?.wide ?? MAX_WINDOWS : tier === "compact" ? limits?.compact ?? MAX_WINDOWS_COMPACT : limits?.phone ?? MAX_WINDOWS_PHONE;
   return Math.max(1, Math.floor(n));
 }
 function capList(list, max, keepId) {
@@ -855,10 +869,15 @@ function capList(list, max, keepId) {
   }
   return out;
 }
-function tileDuo(items, boardW, boardH) {
+function tileDuo(items, boardW, boardH, tier = "duo-portrait") {
   const n = items.length;
   if (n === 0) return items;
   const sorted = [...items].sort((a, b) => b.z - a.z);
+  if (tier === "duo-landscape") {
+    const availH2 = Math.max(DUO_MIN_H, boardH - PHONE_CHROME);
+    const colW = Math.max(1, Math.round((boardW - DUO_GAP * (n - 1)) / n));
+    return sorted.map((it, i) => ({ ...it, x: i * (colW + DUO_GAP), y: 0, w: colW, h: availH2, placed: false }));
+  }
   const availH = Math.max(DUO_MIN_H * 2 + DUO_GAP, boardH - PHONE_CHROME);
   if (n === 1) return [{ ...sorted[0], x: 0, y: 0, w: boardW, h: availH, placed: false }];
   const minRest = (DUO_MIN_H + DUO_GAP) * (n - 1);
@@ -1030,10 +1049,10 @@ function computeSnap(blocks, id, layout, boardW, H) {
   }
   return placements;
 }
-function tileItems(items, boardW, boardH, mode = "wide") {
+function tileItems(items, boardW, boardH, mode = "wide", tier = mode === "phone" ? "duo-portrait" : "wide") {
   const n = items.length;
   if (n === 0) return items;
-  if (mode === "phone") return tileDuo(items, boardW, boardH);
+  if (mode === "phone") return tileDuo(items, boardW, boardH, tier);
   const availH = Math.max(MIN_H * 2 + GAP, boardH - 150);
   const rows = Math.ceil(n / 2);
   const rowH = Math.max(300, Math.round((availH - GAP * (rows - 1)) / rows));
@@ -1146,7 +1165,9 @@ function CanvasProvider({
   const measuredRef = useRef6(false);
   const [mode, setMode] = useState6("wide");
   const modeRef = useRef6("wide");
-  const maxFor = (m) => maxWindowsFor(m, limitsRef.current);
+  const [tier, setTier] = useState6("wide");
+  const tierRef = useRef6("wide");
+  const maxFor = (t) => maxWindowsFor(t, limitsRef.current);
   const persistRef = useRef6(persist);
   useEffect6(() => {
     persistRef.current = persist;
@@ -1163,14 +1184,17 @@ function CanvasProvider({
       boardHRef.current = Math.max(480, window.innerHeight);
       setBoardWidth(w);
       const coarse = !!window.matchMedia?.("(pointer: coarse)").matches;
-      const m = detectMode(vw, window.innerHeight, coarse);
+      const t = detectTier(vw, window.innerHeight, coarse);
+      const m = tierMode(t);
       const modeChanged = m !== modeRef.current;
       modeRef.current = m;
+      tierRef.current = t;
       setMode(m);
+      setTier(t);
       setBlocks((prev) => {
         let next;
         if (m === "phone") {
-          next = tileDuo(capList(prev, maxFor("phone")), w, boardHRef.current);
+          next = tileDuo(capList(prev, maxFor(t)), w, boardHRef.current, t);
           if (sameGeometry(prev, next)) return prev;
         } else if (modeChanged) {
           next = tileItems(capList(prev, maxFor("wide")), w, boardHRef.current);
@@ -1186,7 +1210,7 @@ function CanvasProvider({
     return () => window.removeEventListener("resize", measure);
   }, []);
   const layoutDefault = useCallback(
-    (list) => tileItems(list, boardRef.current, boardHRef.current, modeRef.current),
+    (list) => tileItems(list, boardRef.current, boardHRef.current, modeRef.current, tierRef.current),
     []
   );
   const customizedIn = (list) => modeRef.current !== "phone" && list.some((b) => b.placed);
@@ -1202,7 +1226,7 @@ function CanvasProvider({
     setBlocks((prev) => {
       const existing = prev.find((b) => b.key === key);
       const customized = customizedIn(prev);
-      const without = capList(prev.filter((b) => b.key !== key), maxFor(modeRef.current) - 1);
+      const without = capList(prev.filter((b) => b.key !== key), maxFor(tierRef.current) - 1);
       if (customized) {
         if (append) {
           const startY = without.length ? Math.max(...without.map((b) => b.y + b.h)) + GAP : 0;
@@ -1431,7 +1455,7 @@ function CanvasProvider({
     if (!saved || saved.length === 0) return;
     restoredRef.current = true;
     setCanRestore(false);
-    const kept = saved.filter((b) => b && typeof b.key === "string" && resolve(b.key)).slice(0, maxFor(modeRef.current));
+    const kept = saved.filter((b) => b && typeof b.key === "string" && resolve(b.key)).slice(0, maxFor(tierRef.current));
     const built = kept.map(() => null);
     for (let i = kept.length - 1; i >= 0; i--) built[i] = blockFromSaved(kept[i], zRef.current++);
     const arranged = customizedIn(built) ? built : layoutDefault(built);
@@ -1479,7 +1503,7 @@ function CanvasProvider({
       const keys = d?.keys ?? [];
       const contexts = d?.contexts ?? [];
       const widths = d?.widths ?? [];
-      const built = keys.filter((k) => resolve(k)).slice(0, maxFor(modeRef.current)).map((key, i) => ({
+      const built = keys.filter((k) => resolve(k)).slice(0, maxFor(tierRef.current)).map((key, i) => ({
         id: nextId(),
         key,
         context: contexts[i],
@@ -1626,8 +1650,9 @@ function CanvasProvider({
     setActiveId,
     boardWidth,
     mode,
-    maxBlocks: maxWindowsFor(mode, limits)
-  }), [blocks, addBlock, removeBlock, resizeBlock, snapTo, snapPreview, previewSnap, clearSnapPreview, snapGhost, moveTo, sizeTo, setRect, resizeRow, bringToFront, resolveCollisions, toggleLock, clear, interacting, activeId, boardWidth, mode, limits]);
+    tier,
+    maxBlocks: maxWindowsFor(tier, limits)
+  }), [blocks, addBlock, removeBlock, resizeBlock, snapTo, snapPreview, previewSnap, clearSnapPreview, snapGhost, moveTo, sizeTo, setRect, resizeRow, bringToFront, resolveCollisions, toggleLock, clear, interacting, activeId, boardWidth, mode, tier, limits]);
   return /* @__PURE__ */ jsx11(CanvasContext.Provider, { value: api, children });
 }
 
@@ -2936,6 +2961,7 @@ function ShiftConcierge(props) {
 }
 export {
   ACCENT_RGB,
+  COMPACT_MAX_SHORT,
   CanvasLauncher,
   CanvasProvider,
   CanvasTransition,
@@ -2952,10 +2978,13 @@ export {
   LiveStat,
   MAX_LINES,
   MAX_WINDOWS,
+  MAX_WINDOWS_COMPACT,
   MAX_WINDOWS_PHONE,
   MIC_CHOICE_KEY,
   MIN_H,
   MIN_W,
+  PHONE_MAX_SHORT,
+  PHONE_MAX_W,
   PageTransition,
   SILENCE_MS,
   ScrollGenerateCard,
@@ -2970,6 +2999,7 @@ export {
   coerceFills,
   conciergeReducer,
   detectMode,
+  detectTier,
   endsWithQuestion,
   greetingForHour,
   hiddenStorageKey,
@@ -2990,6 +3020,7 @@ export {
   storeMicChoice,
   summarizeFills,
   tallH,
+  tierMode,
   useAudioGate,
   useCanvas,
   useConcierge,

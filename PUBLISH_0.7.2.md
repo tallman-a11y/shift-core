@@ -1,5 +1,10 @@
 # Publish @allshift/ui 0.7.2 (Hide / pill in the engine + iPad canvas fit + launcher portal)
 
+> **Update 2026-12-16 (night): 0.7.2 was never published (registry latest is still 0.7.1). The package is now 0.7.3 and ships everything below PLUS the iPhone Duo window tiers.**
+> - `detectTier(innerWidth, innerHeight, coarse)` → `"compact"` (touch short side < 450: every 375–440 pt iPhone, the Duo FOLDED) holds ONE window; `"duo-portrait"` (450–599, upright: the Duo UNFOLDED at 466) stacks TWO; `"duo-landscape"` (same screen sideways) puts TWO SIDE BY SIDE; `"wide"` unchanged. `useCanvas().tier` exposes it; `mode` stays `"wide" | "phone"` so every existing consumer keeps working. `CanvasLimits` gains `compact`. Tests: `src/canvas/duo.test.ts` (+9).
+> - Publish is the same command, with `ui` only (core 0.6.1 is live? check with `npm view @allshift/core version` — the script skips a live version anyway): `& "C:\Users\tyler\.claude\shift-ops\publish-ui.ps1"`.
+> - After it is live: RealShift PR "Duo window tiers" (branch `shift/duo-window-tiers`) carries the per-product follow-up; its description has the lockfile bump steps.
+
 > **Update 2026-11-28 (evening): 0.7.2 now ALSO carries the canvas fit fix and the CanvasLauncher portal.**
 > - `fitToBoard` fits HEIGHT as well as width. A layout restored from a desktop on an iPad (portrait) used to keep its short desktop windows and leave ~40% of the board empty (AgentShift play-through M6). The default layout now re-tiles to whatever board it lands on, and a user arrangement is scaled onto the new board.
 > - `CanvasLauncher` portals its fixed overlay to `document.body`, so a `backdrop-filter` ancestor can no longer clip it (the "Everything" launcher was 59px tall in WebKit).

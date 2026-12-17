@@ -37,7 +37,12 @@ export { CanvasProvider, useCanvas, GAP, DEFAULT_H, MIN_W, MIN_H, WIDTH_SPAN, ta
 export type {
   CanvasBlock, SavedBlock, SnapLayout, SnapBox, SnapPreview, SnapGhost, BlockWidth, ResolveBlock,
 } from "./CanvasProvider";
-// Window caps + "Duo" (phone) mode: 4 windows on a wide board, 2 stacked on a
-// phone; one more evicts the least-recently-touched unlocked window.
-export { MAX_WINDOWS, MAX_WINDOWS_PHONE, DUO_FOCUS_SHARE, detectMode, maxWindowsFor } from "./duo";
-export type { CanvasMode, CanvasLimits } from "./duo";
+// Window caps + "Duo" (phone) mode: 4 windows on a wide board, 2 on a phone
+// (stacked upright, side by side held sideways), 1 on a compact phone; one
+// more evicts the least-recently-touched unlocked window.
+export {
+  MAX_WINDOWS, MAX_WINDOWS_PHONE, MAX_WINDOWS_COMPACT, DUO_FOCUS_SHARE,
+  COMPACT_MAX_SHORT, PHONE_MAX_SHORT, PHONE_MAX_W,
+  detectMode, detectTier, tierMode, maxWindowsFor,
+} from "./duo";
+export type { CanvasMode, CanvasTier, CanvasLimits } from "./duo";
