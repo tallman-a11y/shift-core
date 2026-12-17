@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { type CanvasLimits, type CanvasMode, capList, detectMode, maxWindowsFor, sameGeometry, tileDuo } from "./duo";
+import { type CanvasLimits, type CanvasMode, type CanvasTier, capList, detectTier, maxWindowsFor, sameGeometry, tierMode, tileDuo } from "./duo";
 
 // ── Free-floating canvas engine ───────────────────────────────────────────────
 // Windows live at absolute (x, y) with a free pixel size (w, h) — you can put any
@@ -126,6 +126,9 @@ interface CanvasApi {
   // "wide" (desktop / tablet: free windows, 2×2 cap) or "phone" (Duo: two
   // windows stacked in focus order, no free move/resize — bringToFront swaps).
   mode: CanvasMode;
+  // Which phone this is (see duo.ts): "compact" holds one window, "duo-portrait"
+  // stacks two, "duo-landscape" puts two side by side; "wide" otherwise.
+  tier: CanvasTier;
   // How many windows this board holds before the next one evicts the oldest.
   maxBlocks: number;
 }
@@ -302,11 +305,11 @@ function computeSnap(blocks: CanvasBlock[], id: string, layout: SnapLayout, boar
 //   5 → two + two + one full-width;  6 → 2×2×2;  and so on.
 // This is the layout until the user moves or resizes a window, after which their
 // own arrangement is kept. The board scrolls if rows exceed the viewport.
-export function tileItems<T extends CanvasBlock>(items: T[], boardW: number, boardH: number, mode: CanvasMode = "wide"): T[] {
+export function tileItems<T extends CanvasBlock>(items: T[], boardW: number, boardH: number, mode: CanvasMode = "wide", tier: CanvasTier = mode === "phone" ? "duo-portrait" : "wide"): T[] {
   const n = items.length;
   if (n === 0) return items;
-  // Phone: the Duo stack (focus order) — see duo.ts.
-  if (mode === "phone") return tileDuo(items, boardW, boardH);
+  // Phone: the Duo stack (focus order), or two side by side held sideways — see duo.ts.
+  if (mode === "phone") return tileDuo(items, boardW, boardH, tier);
   const availH = Math.max(MIN_H * 2 + GAP, boardH - 150);
   const rows = Math.ceil(n / 2);
   const rowH = Math.max(300, Math.round((availH - GAP * (rows - 1)) / rows));
@@ -481,11 +484,14 @@ export function CanvasProvider({
   const boardRef = useRef(1280);
   const boardHRef = useRef(820);
   const measuredRef = useRef(false);
-  // Device mode (wide / phone). SSR and the first client render agree on "wide";
-  // the measure effect settles the real mode before anything is tiled.
+  // Device mode (wide / phone) + phone tier. SSR and the first client render
+  // agree on "wide"; the measure effect settles the real tier before anything
+  // is tiled. The cap is the TIER's (compact = 1, duo = 2, wide = 4).
   const [mode, setMode] = useState<CanvasMode>("wide");
   const modeRef = useRef<CanvasMode>("wide");
-  const maxFor = (m: CanvasMode) => maxWindowsFor(m, limitsRef.current);
+  const [tier, setTier] = useState<CanvasTier>("wide");
+  const tierRef = useRef<CanvasTier>("wide");
+  const maxFor = (t: CanvasTier) => maxWindowsFor(t, limitsRef.current);
   const persistRef = useRef(persist);
   useEffect(() => { persistRef.current = persist; }, [persist]);
   // Device-fit bookkeeping: fitAdjustRef marks blocks changes that came from
@@ -511,19 +517,24 @@ export function CanvasProvider({
       boardHRef.current = Math.max(480, window.innerHeight);
       setBoardWidth(w);
       const coarse = !!window.matchMedia?.("(pointer: coarse)").matches;
-      const m = detectMode(vw, window.innerHeight, coarse);
+      const t = detectTier(vw, window.innerHeight, coarse);
+      const m = tierMode(t);
       const modeChanged = m !== modeRef.current;
       modeRef.current = m;
+      tierRef.current = t;
       setMode(m);
+      setTier(t);
       // Device fit: windows saved on a wider screen must land on THIS board
       // (clamp; re-tile past 1.5× overflow). Marked via fitAdjustRef so the
       // persist layer treats it as a view concern, never a layout change.
-      // A phone always shows the Duo stack (capped to its limit); crossing back
-      // to wide re-tiles the default layout for the windows that remain.
+      // A phone always shows its tier's Duo layout (capped to the tier's limit —
+      // a Duo folding to compact keeps only the focused window; unfolding again
+      // leaves room for two); crossing back to wide re-tiles the default layout
+      // for the windows that remain.
       setBlocks((prev) => {
         let next: CanvasBlock[];
         if (m === "phone") {
-          next = tileDuo(capList(prev, maxFor("phone")), w, boardHRef.current);
+          next = tileDuo(capList(prev, maxFor(t)), w, boardHRef.current, t);
           if (sameGeometry(prev, next)) return prev;
         } else if (modeChanged) {
           next = tileItems(capList(prev, maxFor("wide")), w, boardHRef.current);
@@ -541,7 +552,7 @@ export function CanvasProvider({
 
   // Apply the default count-based layout to a window set.
   const layoutDefault = useCallback(
-    (list: CanvasBlock[]) => tileItems(list, boardRef.current, boardHRef.current, modeRef.current),
+    (list: CanvasBlock[]) => tileItems(list, boardRef.current, boardHRef.current, modeRef.current, tierRef.current),
     [],
   );
   // On a phone every layout is the Duo stack — a saved free arrangement is ignored.
@@ -571,7 +582,7 @@ export function CanvasProvider({
       // The cap: the new window takes one slot, so the least-recently-touched
       // unlocked windows leave until the rest fit beside it. A window that is
       // already open is re-used, never counted twice.
-      const without = capList(prev.filter((b) => b.key !== key), maxFor(modeRef.current) - 1);
+      const without = capList(prev.filter((b) => b.key !== key), maxFor(tierRef.current) - 1);
 
       if (customized) {
         // Demo composition still stacks below so it can tile a scene.
@@ -883,7 +894,7 @@ export function CanvasProvider({
     // z back to front so the first entry lands on top.
     const kept = saved
       .filter((b) => b && typeof b.key === "string" && resolve(b.key))
-      .slice(0, maxFor(modeRef.current));
+      .slice(0, maxFor(tierRef.current));
     const built: CanvasBlock[] = kept.map(() => null as unknown as CanvasBlock);
     for (let i = kept.length - 1; i >= 0; i--) built[i] = blockFromSaved(kept[i], zRef.current++);
     const arranged = customizedIn(built) ? built : layoutDefault(built);
@@ -938,7 +949,7 @@ export function CanvasProvider({
       const contexts = d?.contexts ?? [];
       const widths = d?.widths ?? [];
       // A composed scene is capped like everything else (first keys win).
-      const built: CanvasBlock[] = keys.filter((k) => resolve(k)).slice(0, maxFor(modeRef.current)).map((key, i) => ({
+      const built: CanvasBlock[] = keys.filter((k) => resolve(k)).slice(0, maxFor(tierRef.current)).map((key, i) => ({
         id: nextId(), key, context: contexts[i], width: widths[i] ?? resolve(key)?.defaultWidth,
         z: zRef.current++, placed: false, x: 0, y: 0, w: 0, h: DEFAULT_H,
       }));
@@ -1078,8 +1089,8 @@ export function CanvasProvider({
   const api = useMemo<CanvasApi>(() => ({
     blocks, addBlock, removeBlock, resizeBlock, snapTo, snapPreview, previewSnap, clearSnapPreview, snapGhost, moveTo, sizeTo, setRect, resizeRow, bringToFront, resolveCollisions,
     toggleLock, clear, interacting, setInteracting, activeId, setActiveId, boardWidth,
-    mode, maxBlocks: maxWindowsFor(mode, limits),
-  }), [blocks, addBlock, removeBlock, resizeBlock, snapTo, snapPreview, previewSnap, clearSnapPreview, snapGhost, moveTo, sizeTo, setRect, resizeRow, bringToFront, resolveCollisions, toggleLock, clear, interacting, activeId, boardWidth, mode, limits]);
+    mode, tier, maxBlocks: maxWindowsFor(tier, limits),
+  }), [blocks, addBlock, removeBlock, resizeBlock, snapTo, snapPreview, previewSnap, clearSnapPreview, snapGhost, moveTo, sizeTo, setRect, resizeRow, bringToFront, resolveCollisions, toggleLock, clear, interacting, activeId, boardWidth, mode, tier, limits]);
 
   return <CanvasContext.Provider value={api}>{children}</CanvasContext.Provider>;
 }
