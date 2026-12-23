@@ -1,5 +1,9 @@
 # Publish @allshift/ui 0.7.2 (Hide / pill in the engine + iPad canvas fit + launcher portal)
 
+> **Update 2026-12-23: @allshift/ui 0.7.4 (patch), closing a window re-expands the ones left.** 0.7.3 re-tiled on close only while no window was user-placed, so after any move, resize or snap a closed window left its hole. `removeBlock` now calls `reflowAfterClose`: nothing locked → the default layout by count in reading order, `placed` cleared; something locked → locked windows stay put and the others tile into the largest free rectangle beside them (carve + region tiling, a gutter clear); phone → the Duo layout. No API change. Tests: `src/canvas/close.test.tsx` (+17). dist rebuilt.
+> - Publish, ui only (core 0.6.1 is already live): `& "C:\Users\tyler\.claude\shift-ops\publish-ui.ps1" ui`. It reads `C:\Users\tyler\shift-core\packages\ui`, so pull master there first (`git -C C:\Users\tyler\shift-core pull --ff-only`).
+> - Every consumer then needs only a lockfile refresh to 0.7.4 (`^0.7.x` already allows it).
+
 > **Update 2026-12-16 (night): 0.7.2 was never published (registry latest is still 0.7.1). The package is now 0.7.3 and ships everything below PLUS the iPhone Duo window tiers.**
 > - `detectTier(innerWidth, innerHeight, coarse)` → `"compact"` (touch short side < 450: every 375–440 pt iPhone, the Duo FOLDED) holds ONE window; `"duo-portrait"` (450–599, upright: the Duo UNFOLDED at 466) stacks TWO; `"duo-landscape"` (same screen sideways) puts TWO SIDE BY SIDE; `"wide"` unchanged. `useCanvas().tier` exposes it; `mode` stays `"wide" | "phone"` so every existing consumer keeps working. `CanvasLimits` gains `compact`. Tests: `src/canvas/duo.test.ts` (+9).
 > - Publish is the same command, with `ui` only (core 0.6.1 is live? check with `npm view @allshift/core version` — the script skips a live version anyway): `& "C:\Users\tyler\.claude\shift-ops\publish-ui.ps1"`.
