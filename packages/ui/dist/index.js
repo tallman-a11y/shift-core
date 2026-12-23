@@ -1110,6 +1110,29 @@ function fitToBoard(list, boardW, boardH, from) {
   });
   return changed ? next : list;
 }
+function readingOrder(list) {
+  const byTop = [...list].sort((a, b) => a.y - b.y || a.x - b.x);
+  const rows = [];
+  for (const b of byTop) {
+    const row = rows[rows.length - 1];
+    if (row && b.y < row[0].y + row[0].h / 2) row.push(b);
+    else rows.push([b]);
+  }
+  return rows.flatMap((r) => r.sort((a, b) => a.x - b.x));
+}
+function reflowAfterClose(remaining, boardW, boardH, mode = "wide", tier = mode === "phone" ? "duo-portrait" : "wide") {
+  if (remaining.length === 0) return remaining;
+  if (mode === "phone") return tileItems(remaining, boardW, boardH, mode, tier);
+  const free = readingOrder(remaining.filter((b) => !b.locked));
+  if (free.length === 0) return remaining;
+  const locked = remaining.filter((b) => b.locked);
+  if (locked.length === 0) return tileItems(free.map((b) => ({ ...b, placed: false })), boardW, boardH);
+  const walls = locked.map((L) => ({ x: L.x - GAP, y: L.y - GAP, w: L.w + GAP * 2, h: L.h + GAP * 2 }));
+  const region = carveAround({ x: 0, y: 0, w: boardW, h: tallH(boardH) }, walls);
+  if (zoneBlocked(region, walls)) return remaining;
+  const tiled = new Map(tileRect(free, region).map((b) => [b.id, b]));
+  return remaining.map((b) => tiled.get(b.id) ?? b);
+}
 function overlaps(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
@@ -1266,9 +1289,10 @@ function CanvasProvider({
   const removeBlock = useCallback((id) => {
     setBlocks((prev) => {
       const remaining = prev.filter((b) => b.id !== id);
-      return remaining.length > 0 && !customizedIn(remaining) ? layoutDefault(remaining) : remaining;
+      if (remaining.length === prev.length) return prev;
+      return reflowAfterClose(remaining, boardRef.current, boardHRef.current, modeRef.current, tierRef.current);
     });
-  }, [layoutDefault]);
+  }, []);
   const resizeBlock = useCallback((id, width) => {
     if (modeRef.current === "phone") return;
     setBlocks((prev) => prev.map((b) => b.id === id ? { ...b, width, w: pxWidth(WIDTH_SPAN[width], boardRef.current), placed: true, z: zRef.current++ } : b));

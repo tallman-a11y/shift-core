@@ -84,6 +84,7 @@ export type SnapGhost = { target: { x: number; y: number; w: number; h: number }
 interface CanvasApi {
   blocks: CanvasBlock[];
   addBlock: (key: string, context?: unknown, width?: BlockWidth, append?: boolean) => void;
+  // Close a window; the unlocked windows left re-expand to fill the board.
   removeBlock: (id: string) => void;
   resizeBlock: (id: string, width: BlockWidth) => void;
   // Snap a window to a board zone (Windows-style): full screen, halves, quadrants.
@@ -304,7 +305,8 @@ function computeSnap(blocks: CanvasBlock[], id: string, layout: SnapLayout, boar
 //   4 → 2×2 equal quarters
 //   5 → two + two + one full-width;  6 → 2×2×2;  and so on.
 // This is the layout until the user moves or resizes a window, after which their
-// own arrangement is kept. The board scrolls if rows exceed the viewport.
+// own arrangement is kept until a window closes (see reflowAfterClose). The board
+// scrolls if rows exceed the viewport.
 export function tileItems<T extends CanvasBlock>(items: T[], boardW: number, boardH: number, mode: CanvasMode = "wide", tier: CanvasTier = mode === "phone" ? "duo-portrait" : "wide"): T[] {
   const n = items.length;
   if (n === 0) return items;
@@ -396,6 +398,48 @@ export function fitToBoard<T extends CanvasBlock>(list: T[], boardW: number, boa
     return { ...b, x, y, w, h };
   });
   return changed ? next : list;
+}
+
+// Reading order on the board: rows top to bottom, left to right within a row. A
+// window joins the current row when its top is above the middle of the row's
+// first window, so a slightly dragged window keeps its side instead of swapping.
+function readingOrder<T extends PxRect>(list: T[]): T[] {
+  const byTop = [...list].sort((a, b) => a.y - b.y || a.x - b.x);
+  const rows: T[][] = [];
+  for (const b of byTop) {
+    const row = rows[rows.length - 1];
+    if (row && b.y < row[0].y + row[0].h / 2) row.push(b);
+    else rows.push([b]);
+  }
+  return rows.flatMap((r) => r.sort((a, b) => a.x - b.x));
+}
+
+/**
+ * The layout after a window closes: the windows left RE-EXPAND to fill the
+ * board (Tyler 2026-12-23: "when windows are closed, the one left should start
+ * re-expanding"). Before 0.7.4 a user-arranged board kept its hole.
+ *
+ * - Phone: the Duo layout for the windows left (one fills the stage).
+ * - Wide, nothing locked: the default layout by count (1 = whole board,
+ *   2 = side by side, 3 and 4 = the default patterns), in reading order so
+ *   windows keep their side, and `placed` cleared so later adds tile by count.
+ * - Wide, something locked: locked windows never move or resize; the unlocked
+ *   ones tile into the largest free rectangle around them (the snap-assist
+ *   carve + region tiling), a gutter clear of each locked window. With no
+ *   usable free space the layout is left as it is.
+ */
+export function reflowAfterClose<T extends CanvasBlock>(remaining: T[], boardW: number, boardH: number, mode: CanvasMode = "wide", tier: CanvasTier = mode === "phone" ? "duo-portrait" : "wide"): T[] {
+  if (remaining.length === 0) return remaining;
+  if (mode === "phone") return tileItems(remaining, boardW, boardH, mode, tier);
+  const free = readingOrder(remaining.filter((b) => !b.locked));
+  if (free.length === 0) return remaining;
+  const locked = remaining.filter((b) => b.locked);
+  if (locked.length === 0) return tileItems(free.map((b) => ({ ...b, placed: false })), boardW, boardH);
+  const walls = locked.map((L) => ({ x: L.x - GAP, y: L.y - GAP, w: L.w + GAP * 2, h: L.h + GAP * 2 }));
+  const region = carveAround({ x: 0, y: 0, w: boardW, h: tallH(boardH) }, walls);
+  if (zoneBlocked(region, walls)) return remaining;
+  const tiled = new Map(tileRect(free, region).map((b) => [b.id, b]));
+  return remaining.map((b) => tiled.get(b.id) ?? b);
 }
 
 function overlaps(a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean {
@@ -646,14 +690,15 @@ export function CanvasProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layoutDefault]);
 
+  // Closing a window re-expands the ones left into the board (see
+  // reflowAfterClose), custom arrangement or not; locked windows stay put.
   const removeBlock = useCallback((id: string) => {
     setBlocks((prev) => {
       const remaining = prev.filter((b) => b.id !== id);
-      // Re-flow the default layout when a window closes (3 → 2 side by side, …),
-      // unless the user has a custom arrangement.
-      return remaining.length > 0 && !customizedIn(remaining) ? layoutDefault(remaining) : remaining;
+      if (remaining.length === prev.length) return prev; // already gone
+      return reflowAfterClose(remaining, boardRef.current, boardHRef.current, modeRef.current, tierRef.current);
     });
-  }, [layoutDefault]);
+  }, []);
 
   // Free move / resize / snap don't exist on a phone: the Duo stack is the only
   // arrangement, so every geometry gesture below is a no-op there.
