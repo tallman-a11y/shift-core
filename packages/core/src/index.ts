@@ -102,4 +102,4 @@ export {
   buildConciergeSystemPrompt,
   runConcierge,
 } from './concierge.js';
-export { SHIFT_PERSONALITY, withPersonality } from './personality.js';
+export { SHIFT_PERSONALITY, withPersonality, type ShiftHumorLevel } from './personality.js';
